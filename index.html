@@ -1,0 +1,2943 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Typenaut · Тайпонавт</title>
+<meta name="description" content="Тайпонавт (Typenaut) — космический тир на скорость печати. Набирайте слова, чтобы сбивать корабли противника.">
+<meta name="theme-color" content="#03050d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta property="og:title" content="Typenaut · Тайпонавт">
+<meta property="og:description" content="Тайпонавт (Typenaut) — космический тир на скорость печати. Набирайте слова, чтобы сбивать корабли противника.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2303050d%22%2F%3E%3Cpath%20d%3D%22M32%208%20L42%2040%20L32%2034%20L22%2040%20Z%22%20fill%3D%22%237fe3ff%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2250%22%20r%3D%224%22%20fill%3D%22%23ffb347%22%2F%3E%3C%2Fsvg%3E">
+<style>html{background:#03050d}</style>
+<!-- Telegram Mini App support (harmless outside Telegram) -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@300;500;700&family=JetBrains+Mono:wght@500;700&family=Golos+Text:wght@400;600&display=swap">
+<!-- QR codes for the "coffee" (SBP) donation link on computers -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+/* Layout: full-screen canvas of deep space; thin bordered HUD panels pinned to the corners like a ship's instrument overlay; centred briefing card for menu/pause/debrief. Single dark look by design. */
+:root{
+  --void:#03050d;
+  --panel:rgba(7,12,24,.72);
+  --line:rgba(140,180,220,.18);
+  --line-2:rgba(140,180,220,.34);
+  --ice:#e6eef7;
+  --mist:#8796ad;
+  --cyan:#7fe3ff;       /* player systems, lasers, typed letters */
+  --amber:#ffb347;      /* EMP, warnings */
+  --red:#ff5a4f;        /* drones, danger */
+  --teal:#4fd1c5;       /* carrier */
+  --orange:#ff8a3d;     /* gunner */
+  --violet:#a98bff;     /* flagship */
+  --f-display:"Exo 2","Golos Text",system-ui,sans-serif;
+  --f-body:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--void);color:var(--ice);font-family:var(--f-body)}
+body{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+#cv{position:fixed;left:0;top:0;display:block}
+#kb{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;font-size:16px;background:transparent;color:transparent}
+
+.hud{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+  padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.hud .grp{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.stat{display:flex;flex-direction:column;gap:3px;padding-left:10px;border-left:1px solid var(--line-2)}
+.stat b{font-family:var(--f-display);font-weight:500;font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.stat span{font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--mist)}
+.stat.combo b{color:var(--cyan)}
+.stat.lives b{display:flex;gap:4px;font-size:17px;line-height:26px}
+.stat.lives .on{color:var(--cyan);text-shadow:0 0 6px rgba(127,227,255,.6)}
+.stat.lives .off{color:var(--mist);opacity:.3}
+.btns{display:flex;gap:6px;pointer-events:auto}
+.ibtn{width:36px;height:36px;border-radius:4px;border:1px solid var(--line-2);background:var(--panel);color:var(--ice);font:500 13px var(--f-mono);cursor:pointer;display:grid;place-items:center}
+.ibtn:hover{border-color:var(--cyan);color:var(--cyan)}
+.ibtn.off{color:var(--mist);text-decoration:line-through;opacity:.65}
+.ibtn:focus-visible,.btn:focus-visible,.emp:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
+.chip{font:500 10.5px var(--f-mono);letter-spacing:.08em;color:var(--mist);border:1px solid var(--line);border-radius:3px;padding:3px 7px;align-self:center;transition:color .2s,border-color .2s}
+.chip.latin{color:var(--amber);border-color:var(--amber)}
+
+.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) + 14px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+.emp{pointer-events:auto;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line-2);border-radius:4px;padding:8px 12px;color:var(--ice);font:500 11px var(--f-mono);letter-spacing:.14em;cursor:pointer}
+.emp:disabled{opacity:.4;cursor:default}
+.emp .pips{display:flex;gap:4px}
+.emp .pip{width:14px;height:4px;border:1px solid var(--amber)}
+.emp .pip.on{background:var(--amber);box-shadow:0 0 6px rgba(255,179,71,.7)}
+.emp kbd{font:500 9.5px var(--f-mono);color:var(--mist);border:1px solid var(--line);border-radius:2px;padding:1px 5px;letter-spacing:.04em}
+.hint{font:500 10.5px var(--f-mono);color:var(--mist);text-align:right;line-height:1.6;letter-spacing:.04em}
+.hint kbd{font:inherit;border:1px solid var(--line);border-radius:2px;padding:0 4px}
+
+/* overlays sit above the keyboard; a tall card scrolls from its top instead of being cut off by centring */
+.overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;background:radial-gradient(ellipse at 50% 45%,rgba(3,5,13,.25),rgba(3,5,13,.82));
+  padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.card{margin:auto 0;flex:none;position:relative;width:min(580px,100%);background:var(--panel);border:1px solid var(--line-2);border-radius:6px;padding:30px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.card::before,.card::after{content:"";position:absolute;width:14px;height:14px;border:1px solid var(--cyan);opacity:.7}
+.card::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.card::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.cap{font:500 10.5px var(--f-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mist);margin:0;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cap .live{color:var(--cyan)}
+.logo{font-family:var(--f-display);font-weight:700;font-size:clamp(30px,8vw,50px);line-height:1;letter-spacing:.16em;text-transform:uppercase;margin:0}
+.logo .a{color:var(--cyan)}
+.tag{margin:0;color:var(--mist);font-size:15px;line-height:1.55;max-width:60ch}
+.rules{margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:13.5px;line-height:1.5}
+.rules li{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:baseline}
+.rules kbd{font:500 11px var(--f-mono);color:var(--cyan);border:1px solid var(--line-2);border-radius:3px;padding:2px 7px;justify-self:start}
+.foes{margin:0;padding:12px 0 0;border-top:1px solid var(--line);list-style:none;display:grid;gap:8px;font-size:13px;line-height:1.45;color:var(--mist)}
+.foes li{display:flex;gap:10px;align-items:baseline}
+.foes i{flex:none;width:8px;height:8px;background:var(--c);box-shadow:0 0 8px var(--c);transform:translateY(-1px) rotate(45deg)}
+.foes b{color:var(--ice);font-weight:600}
+.demo{font:700 19px var(--f-mono);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:3px;padding:11px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.demo .t{color:var(--cyan);opacity:.55}
+.demo small{font:400 12px var(--f-body);color:var(--mist)}
+.boomsel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
+.boomsel .lbl{font:500 10.5px var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--mist);margin-right:4px}
+.chipbtn{font:500 12px var(--f-mono);color:var(--ice);background:transparent;border:1px solid var(--line-2);border-radius:3px;padding:7px 12px;cursor:pointer}
+.chipbtn:hover{border-color:var(--cyan)}
+.chipbtn[aria-pressed="true"]{border-color:var(--cyan);color:var(--cyan);background:rgba(127,227,255,.08)}
+.chipbtn:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
+a.chipbtn{text-decoration:none;display:inline-block}
+a.chipbtn.soon{color:var(--mist);border-style:dashed;cursor:default}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.btn{font:600 13px var(--f-display);letter-spacing:.18em;text-transform:uppercase;background:var(--cyan);color:#021219;border:0;border-radius:3px;padding:14px 22px;cursor:pointer}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;color:var(--ice);border:1px solid var(--line-2)}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.coffee{color:var(--amber);border-color:rgba(255,179,71,.5)}
+#coffeeQr svg{display:block;width:100%;height:auto}
+.muted{color:var(--mist);font-size:12.5px;line-height:1.5;margin:0}
+.h2{font-family:var(--f-display);font-weight:700;font-size:clamp(24px,6.5vw,34px);letter-spacing:.12em;text-transform:uppercase;margin:0}
+.killer{margin:0;color:var(--mist);font-size:15px}
+.killer b{font-family:var(--f-mono);color:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cell{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:3px;padding:12px}
+.cell b{display:block;font:500 22px var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.cell span{font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--mist)}
+.cell.hl b{color:var(--cyan)}
+.new{color:var(--cyan);font-weight:600}
+/* last-games chart on the game-over card: one series, the current game emphasised */
+.hist{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.histhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.histhead .lbl{font:500 10.5px var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--mist)}
+.histtabs{display:flex;gap:6px}
+.histtabs .chipbtn{padding:5px 9px;font-size:11px}
+#histChart{width:100%;height:auto;display:block}
+#histChart .line{fill:none;stroke:var(--cyan);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#histChart .area{fill:rgba(127,227,255,.08)}
+#histChart .dot{fill:#0b1424;stroke:var(--cyan);stroke-width:2}
+#histChart .dot.now{fill:var(--cyan);stroke:#0b1424;stroke-width:2}
+#histChart .hit{fill:transparent;cursor:default}
+#histChart .hit:hover{fill:rgba(127,227,255,.12)}
+#histChart .base{stroke:rgba(140,180,220,.3);stroke-width:1}
+#histChart .grid{stroke:rgba(140,180,220,.1);stroke-width:1}
+#histChart text{font-family:var(--f-mono);font-size:10px;fill:var(--mist)}
+#histChart text.val{fill:var(--ice);font-size:11px;font-weight:600}
+#histChart text.valnow{fill:var(--cyan);font-size:12px;font-weight:700}
+@media (max-width:520px){
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .rules li{grid-template-columns:72px 1fr}
+  .card{padding:24px 18px}
+  .stat b{font-size:18px}
+  .hint{display:none}
+  .hud .grp{gap:12px}
+}
+/* on-screen keyboard (touch devices) */
+/* Fixed grid: each row is 24 half-key columns, every letter spans 2, rows 2–3 start half a key in —
+   so all letters are the same width and line up like a real keyboard; nothing resizes while playing. */
+.vkb{position:fixed;left:0;right:0;bottom:0;z-index:5;background:linear-gradient(#070b16,#04060d);border-top:1px solid var(--line-2);
+  padding-top:6px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 6px);padding-left:max(4px,env(safe-area-inset-left,0px));padding-right:max(4px,env(safe-area-inset-right,0px));
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.vkin{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:5px}
+.vrow{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));column-gap:3px}
+.vk{grid-column:span 2;height:42px;min-width:0;border-radius:5px;background:#162036;color:var(--ice);border:1px solid rgba(140,180,220,.16);
+  box-shadow:0 2px 0 rgba(0,0,0,.55);display:grid;place-items:center;font:600 17px var(--f-mono);text-transform:uppercase;cursor:pointer;overflow:hidden;white-space:nowrap}
+.vk.down{background:var(--cyan);color:#021219;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+.vk.first{grid-column:2 / span 2}
+.vk.first3{grid-column:4 / span 2}
+.vk.ctl{grid-column:span 6;font:600 11px var(--f-mono);letter-spacing:.06em;color:var(--mist);text-transform:none}
+.vk.ctl.muted{color:var(--red)}
+.vk.vemp{grid-column:span 12;color:var(--amber);font:600 12px var(--f-mono);letter-spacing:.12em}
+.vk.vemp.off{opacity:.4}
+.vk.next{border-color:rgba(127,227,255,.65);box-shadow:0 0 0 1px rgba(127,227,255,.35),0 2px 0 rgba(0,0,0,.55)}
+body.vkbon .bottom{display:none}
+/* with the on-screen keyboard the HUD becomes one slim strip just above it, so the top of the field stays clear */
+body.vkbon .hud{top:auto;bottom:var(--kbh,0px);align-items:center;gap:8px;flex-wrap:nowrap;
+  padding-top:4px;padding-bottom:4px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));
+  background:rgba(4,7,16,.88);border-top:1px solid var(--line)}
+body.vkbon .hud .grp{gap:12px;flex-wrap:nowrap;align-items:center}
+body.vkbon .stat{flex-direction:row-reverse;align-items:baseline;gap:4px;padding-left:0;border-left:0}
+body.vkbon .stat b{font-size:14px;letter-spacing:.02em}
+body.vkbon .stat > span{font-size:8.5px;letter-spacing:.12em}
+body.vkbon .stat:first-child > span, body.vkbon .stat.combo > span, body.vkbon .stat.lives > span{display:none}
+body.vkbon .stat.lives b{font-size:12px;line-height:18px;gap:2px}
+body.vkbon .chip, body.vkbon #bPause{display:none}
+body.vkbon .ibtn{width:30px;height:24px;font-size:10px}
+@media (max-height:700px){ .vk{height:38px;font-size:16px} .vkin{gap:4px} }
+@media (max-width:340px){ .vk{font-size:14px} .vrow{column-gap:2px} }
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+</head>
+<body>
+<canvas id="cv"></canvas>
+<input id="kb" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Ввод букв" lang="ru">
+
+<div class="hud" id="hud" hidden>
+  <div class="grp">
+    <div class="stat"><b id="hScore">0</b><span>очки</span></div>
+    <div class="stat combo"><b id="hCombo">×1</b><span>множитель</span></div>
+    <div class="stat"><b id="hWave">1</b><span>волна</span></div>
+    <div class="stat lives"><b id="hLives"><span class="on">▲</span><span class="on">▲</span><span class="on">▲</span></b><span>жизни</span></div>
+  </div>
+  <div class="grp">
+    <div class="stat"><b id="hAcc">100%</b><span>точность</span></div>
+    <span class="chip" id="hLayout" title="Буквы в английской раскладке переводятся по ЙЦУКЕН">ЙЦУКЕН</span>
+    <div class="btns">
+      <button class="ibtn" id="bMusic" aria-label="Выключить музыку" title="Музыка (фон)">МУЗ</button>
+      <button class="ibtn" id="bMute" aria-label="Выключить звуки" title="Звуки (выстрелы, взрывы)">ЗВК</button>
+      <button class="ibtn" id="bPause" aria-label="Пауза">❚❚</button>
+    </div>
+  </div>
+</div>
+<div class="bottom" id="bottom" hidden>
+  <button class="emp" id="bEmp"><span>ЭМИ</span><span class="pips" id="pips"></span><kbd>Enter</kbd></button>
+  <div class="hint"><kbd>Backspace</kbd> сменить цель · <kbd>Esc</kbd> пауза</div>
+</div>
+<!-- on phones and tablets the game uses its own ЙЦУКЕН keyboard instead of the system one -->
+<div class="vkb" id="vkb" hidden aria-label="Экранная клавиатура"></div>
+
+<div class="overlay" id="menu">
+  <div class="card">
+    <p class="cap"><span>Бортовой тренажёр набора</span><span class="live">раскладка ЙЦУКЕН</span></p>
+    <h1 class="logo">Тайпо<span class="a">навт</span></h1>
+    <p class="tag">Сектор под атакой. Каждый корабль противника помечен словом. Наберите его без ошибок, и бортовой лазер его уничтожит. Первые пять волн — разминка: на 1-й одиночные буквы, на 2-й слова из 2 букв, и так до 5 букв. В конце 5-й волны босс.</p>
+    <div class="demo"><span><span class="t">мете</span>ор</span><small>набрано 4 из 6, осталось две буквы</small></div>
+    <ul class="rules">
+      <li><kbd>а…я</kbd><span>Первая буква захватывает цель, остальные стреляют по ней.</span></li>
+      <li><kbd>Enter</kbd><span>ЭМИ-импульс уничтожает всё на экране. Заряды копятся за пройденные волны.</span></li>
+      <li><kbd>Backsp.</kbd><span>Сбросить захват и выбрать другую цель.</span></li>
+      <li><kbd>Esc</kbd><span>Пауза.</span></li>
+      <li><kbd>2× корабль</kbd><span>Двойное касание по своему кораблю (или «Пробел») включает щит на 5 секунд: всё, что в него влетает, взрывается. Перезарядка 25 секунд.</span></li>
+      <li><kbd>▲▲▲</kbd><span>Три жизни. Враг, долетевший до корабля, отнимает одну, после чего корабль 2 секунды неуязвим.</span></li>
+    </ul>
+    <ul class="foes">
+      <li><i style="--c:var(--red)"></i><span><b>Дрон</b>: одни пикируют на вас, другие кружат и ждут, третьи проносятся мимо.</span></li>
+      <li><i style="--c:#ffd34d"></i><span><b>Цвет дрона — длина слова</b>: жёлтый до 3 букв (их же выплёвывает носитель), красный 4–6, <span style="color:#5aa8ff">синий 7–9</span>, <span style="color:#4be08a">зелёный от 10</span>.</span></li>
+      <li><i style="--c:var(--teal)"></i><span><b>Носитель</b>: медленный, с длинным словом, выплёвывает дроны со словами из 3 букв. С 6-й волны.</span></li>
+      <li><i style="--c:var(--orange)"></i><span><b>Стрелок</b>: заряжается и бьёт веером плазменных букв. Опасны только те, что летят на вас. С 7-й волны.</span></li>
+      <li><i style="--c:var(--violet)"></i><span><b>Босс</b>: в конце каждой 5-й волны. Летает вверху и стреляет буквами. Наберите его фразу слово за словом — каждый следующий босс болтливее.</span></li>
+    </ul>
+    <p class="muted">Раскладку переключать не нужно: английские буквы переводятся по ЙЦУКЕН. «Е» и «ё» взаимозаменяемы. Лучше играть в наушниках. На телефоне и планшете появится своя экранная клавиатура.</p>
+    <div class="boomsel"><span class="lbl">Звук</span>
+      <button class="chipbtn" data-toggle="music" aria-pressed="true">Музыка: вкл</button>
+      <button class="chipbtn" data-toggle="sfx" aria-pressed="true">Звуки: вкл</button>
+    </div>
+    <div class="boomsel"><span class="lbl">Музыка</span>
+      <button class="chipbtn" data-track="drone" aria-pressed="false">Гул</button>
+      <button class="chipbtn" data-track="deep" aria-pressed="false">Глубина</button>
+      <button class="chipbtn" data-track="station" aria-pressed="false">Станция</button>
+      <button class="chipbtn" data-track="chase" aria-pressed="false">Погоня</button>
+      <button class="chipbtn" data-track="keygen" aria-pressed="false">Кейген</button>
+      <button class="chipbtn" data-track="demo" aria-pressed="false">Демо</button>
+      <button class="chipbtn" data-track="salvo" aria-pressed="false">Залп</button>
+      <button class="chipbtn" data-track="neon" aria-pressed="false">Неон</button>
+      <button class="chipbtn" data-track="acid" aria-pressed="false">Кислота</button>
+      <button class="chipbtn" data-track="disco" aria-pressed="false">Диско</button>
+      <button class="chipbtn" data-track="breaks" aria-pressed="false">Брейк</button>
+      <button class="chipbtn" data-track="funk" aria-pressed="false">Фанк</button>
+    </div>
+    <div class="boomsel"><span class="lbl">Звук выстрела</span>
+      <button class="chipbtn" data-shot="blaster" aria-pressed="false">Бластер</button>
+      <button class="chipbtn" data-shot="pew" aria-pressed="false">Пиу</button>
+      <button class="chipbtn" data-shot="plasma" aria-pressed="false">Плазма</button>
+    </div>
+    <div class="boomsel"><span class="lbl">Звук взрывов</span>
+      <button class="chipbtn" data-boom="cinema" aria-pressed="false">Кино</button>
+      <button class="chipbtn" data-boom="soft" aria-pressed="false">Мягкий</button>
+      <button class="chipbtn" data-boom="simple" aria-pressed="false">Простой</button>
+      <span class="muted">нажмите, чтобы послушать</span>
+    </div>
+    <div class="row">
+      <button class="btn" id="bStart">На взлёт</button>
+      <span class="muted" id="bestLine"></span>
+    </div>
+    <div class="boomsel"><span class="lbl">Проект</span>
+      <a class="chipbtn" id="lnkCoffee" target="_blank" rel="noopener">☕ На кофе</a>
+      <a class="chipbtn" id="lnkTg" target="_blank" rel="noopener">✈ Telegram</a>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="coffee" hidden style="z-index:20;background:rgba(3,5,13,.9)">
+  <div class="card" style="width:min(380px,100%);align-items:center;text-align:center">
+    <p class="cap" style="width:100%"><span>Поддержать автора</span><span class="live">СБП</span></p>
+    <h2 class="h2">Угостить кофе</h2>
+    <p class="muted">Наведите камеру телефона на код: откроется оплата по СБП в вашем банке. Сумму выбираете сами.</p>
+    <div id="coffeeQr" style="width:220px;max-width:100%;background:#fff;border-radius:6px;padding:8px;box-sizing:border-box"></div>
+    <div class="row" style="justify-content:center">
+      <a class="btn" id="coffeeOpen" target="_blank" rel="noopener">Открыть страницу оплаты</a>
+      <button class="btn ghost" id="coffeeClose">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="pause" hidden>
+  <div class="card">
+    <p class="cap"><span>Системы в ожидании</span></p>
+    <h2 class="h2">Пауза</h2>
+    <div class="boomsel"><span class="lbl">Звук</span>
+      <button class="chipbtn" data-toggle="music" aria-pressed="true">Музыка: вкл</button>
+      <button class="chipbtn" data-toggle="sfx" aria-pressed="true">Звуки: вкл</button>
+    </div>
+    <div class="boomsel"><span class="lbl">Музыка</span>
+      <button class="chipbtn" data-track="drone" aria-pressed="false">Гул</button>
+      <button class="chipbtn" data-track="deep" aria-pressed="false">Глубина</button>
+      <button class="chipbtn" data-track="station" aria-pressed="false">Станция</button>
+      <button class="chipbtn" data-track="chase" aria-pressed="false">Погоня</button>
+      <button class="chipbtn" data-track="keygen" aria-pressed="false">Кейген</button>
+      <button class="chipbtn" data-track="demo" aria-pressed="false">Демо</button>
+      <button class="chipbtn" data-track="salvo" aria-pressed="false">Залп</button>
+      <button class="chipbtn" data-track="neon" aria-pressed="false">Неон</button>
+      <button class="chipbtn" data-track="acid" aria-pressed="false">Кислота</button>
+      <button class="chipbtn" data-track="disco" aria-pressed="false">Диско</button>
+      <button class="chipbtn" data-track="breaks" aria-pressed="false">Брейк</button>
+      <button class="chipbtn" data-track="funk" aria-pressed="false">Фанк</button>
+    </div>
+    <div class="boomsel"><span class="lbl">Звук выстрела</span>
+      <button class="chipbtn" data-shot="blaster" aria-pressed="false">Бластер</button>
+      <button class="chipbtn" data-shot="pew" aria-pressed="false">Пиу</button>
+      <button class="chipbtn" data-shot="plasma" aria-pressed="false">Плазма</button>
+    </div>
+    <div class="boomsel"><span class="lbl">Звук взрывов</span>
+      <button class="chipbtn" data-boom="cinema" aria-pressed="false">Кино</button>
+      <button class="chipbtn" data-boom="soft" aria-pressed="false">Мягкий</button>
+      <button class="chipbtn" data-boom="simple" aria-pressed="false">Простой</button>
+    </div>
+    <div class="row">
+      <button class="btn" id="bResume">Продолжить</button>
+      <button class="btn ghost" id="bQuit">В меню</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="over" hidden>
+  <div class="card">
+    <p class="cap"><span>Бортовой журнал</span><span style="color:var(--red)">связь потеряна</span></p>
+    <h2 class="h2">Корабль уничтожен</h2>
+    <p class="killer" id="killer"></p>
+    <div class="grid">
+      <div class="cell hl"><b id="oScore">0</b><span>очки</span></div>
+      <div class="cell"><b id="oWave">1</b><span>волна</span></div>
+      <div class="cell"><b id="oSpeed">0</b><span>зн/мин</span></div>
+      <div class="cell"><b id="oAcc">0%</b><span>точность</span></div>
+      <div class="cell"><b id="oCombo">0</b><span>лучшая серия</span></div>
+      <div class="cell"><b id="oKills">0</b><span>сбито</span></div>
+    </div>
+    <p class="muted" id="oBest"></p>
+    <div class="hist">
+      <div class="histhead"><span class="lbl">Последние игры</span>
+        <div class="histtabs">
+          <button class="chipbtn" data-hm="speed" aria-pressed="true">Скорость</button>
+          <button class="chipbtn" data-hm="acc" aria-pressed="false">Точность</button>
+          <button class="chipbtn" data-hm="score" aria-pressed="false">Очки</button>
+        </div>
+      </div>
+      <svg id="histChart" viewBox="0 0 320 132" role="img" aria-label="График последних игр"></svg>
+      <p class="muted" id="histNote"></p>
+    </div>
+    <div class="row">
+      <button class="btn" id="bAgain">Ещё вылет</button>
+      <button class="btn ghost" id="bMenu">В меню</button>
+      <a class="btn ghost coffee" id="lnkCoffee2" target="_blank" rel="noopener">☕ Угостить кофе</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+// ================= words =================
+const RAW = `кот дом лес сон мир чай сок нос рот зуб лук мак мяч пар рис сыр суп шар щит ёж юла яма бок газ дым жук зал ива кит лёд нож оса пух рак сад ухо хор час шум эхо луна вода гора нить роза лиса сова звук волк лось крот поле море небо ночь река снег тень хлеб гриб дуб клён перо нота куст лето зима весна осень облако ветер гроза радуга солнце звезда планета комета ракета корабль орбита спутник космос галактика туманность астероид метеор вселенная телескоп скафандр невесомость притяжение созвездие
+книга ручка тетрадь школа урок парта доска глобус карта компас пустыня оазис верблюд кактус бархан джунгли лиана попугай обезьяна тигр слон жираф зебра бегемот крокодил черепаха ящерица медведь барсук белка ёжик заяц кролик хомяк мышь филин ястреб орёл сокол ворона галка дятел снегирь синица соловей ласточка
+яблоко груша слива вишня малина клубника черника арбуз дыня лимон апельсин мандарин банан ананас персик абрикос виноград морковь капуста картошка огурец помидор свёкла редиска петрушка укроп чеснок
+пирог блин каша борщ пельмени вареники сметана творог кефир молоко варенье пряник баранка калач самовар
+окно дверь стена крыша печка лампа диван кресло стул стол шкаф полка ковёр зеркало подушка одеяло будильник чайник кастрюля сковорода тарелка ложка вилка чашка
+машина трамвай автобус поезд вокзал станция метро самолёт вертолёт лодка парус якорь маяк гавань причал
+гитара скрипка рояль барабан флейта труба песня танец театр сцена кино экран актёр зритель музей картина кисть краска холст рамка
+город улица площадь мост башня замок крепость дворец храм собор фонтан парк аллея бульвар
+друг семья брат сестра бабушка дедушка сосед гость время минута секунда неделя месяц столетие мгновение
+радость улыбка смех мечта надежда вера дружба счастье свобода победа отвага храбрость терпение
+программа алгоритм компьютер клавиатура монитор процессор интернет браузер сервер пароль
+молния вулкан ледник водопад тайфун цунами богатырь витязь дружина кольчуга шлем меч копьё стрела
+язык буква слово фраза строка абзац глагол наречие падеж суффикс приставка окончание
+ключ цепь узел шёпот искра пламя пепел уголь ёлка щука цапля чайка жаба уж
+реактор двигатель топливо стыковка шлюз отсек антенна радар сигнал импульс плазма лазер щиты броня маневр`;
+const ALL = [...new Set(RAW.split(/\s+/).filter(Boolean))];
+const S = ALL.filter(w=>w.length<=4), M = ALL.filter(w=>w.length>=5&&w.length<=7), L = ALL.filter(w=>w.length>=8);
+// training-wave vocabularies
+const LETTERS1 = [...'абвгдежзиклмнопрстуфхцчшэюя'];                                     // wave 1: single letters
+const WORDS2 = 'ёж уж ад ус юг як ил ум яд он мы вы ты да не ни за на по до из от об во со ох ах эх ой ну их ей ля ми фа си ре'.split(' ');   // wave 2
+const EXTRA3 = 'мох луг пол пир пёс век год бал мел пот тон цех чан ёрш ель лом бор жар зов ком лад ряд тыл фон шаг шах фен фея эра лев бык гул дух жир ось рог сом сыч хек щуп чек шип'.split(' ');
+const S3 = [...new Set(ALL.filter(w=>w.length===3).concat(EXTRA3))];                        // wave 3, and what carriers launch
+const W4 = ALL.filter(w=>w.length===4);
+const W5 = ALL.filter(w=>w.length===5);
+const ALL4 = ALL.filter(w=>w.length>=4);   // main game (wave 6+): only carriers launch shorter words
+
+const RU = 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя';
+const CODE2RU = {KeyQ:'й',KeyW:'ц',KeyE:'у',KeyR:'к',KeyT:'е',KeyY:'н',KeyU:'г',KeyI:'ш',KeyO:'щ',KeyP:'з',BracketLeft:'х',BracketRight:'ъ',KeyA:'ф',KeyS:'ы',KeyD:'в',KeyF:'а',KeyG:'п',KeyH:'р',KeyJ:'о',KeyK:'л',KeyL:'д',Semicolon:'ж',Quote:'э',KeyZ:'я',KeyX:'ч',KeyC:'с',KeyV:'м',KeyB:'и',KeyN:'т',KeyM:'ь',Comma:'б',Period:'ю',Backquote:'ё'};
+const LAT = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`", LATRU = 'йцукенгшщзхъфывапролджэячсмитьбюё';
+const norm = c => { c = c.toLowerCase(); return c==='ё' ? 'е' : c; };
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[(Math.random()*a.length)|0];
+
+// ================= dom =================
+const $ = id => document.getElementById(id);
+const cv=$('cv'), ctx=cv.getContext('2d'), kb=$('kb');
+const ui = {menu:$('menu'),pause:$('pause'),over:$('over'),hud:$('hud'),bottom:$('bottom')};
+
+let W=0,H=0,DPR=1;
+// phones/tablets: lighter audio graph, longer music look-ahead, lower canvas resolution, fewer particles
+const LOW = matchMedia('(pointer:coarse)').matches;
+const PF = LOW ? 0.6 : 1;   // particle factor
+const LOOK = LOW ? 0.7 : 0.3;   // music scheduler look-ahead (s): longer on phones so a busy frame never starves it
+const ship = {x:0,y:0,ang:-Math.PI/2,recoil:0};
+let stars=[], dust=[], bgReady=false, bgTimer=null;
+function resize(){
+  DPR = Math.min(LOW ? 1.5 : 2, window.devicePixelRatio||1);
+  W = window.innerWidth;
+  // leave room for the on-screen keyboard and, above it, the slim HUD strip
+  const vk = document.getElementById('vkb'), kh = (vk && !vk.hidden) ? vk.offsetHeight : 0;
+  document.documentElement.style.setProperty('--kbh', kh+'px');
+  const hudEl = document.getElementById('hud'), sh = (kh && hudEl && !hudEl.hidden) ? hudEl.offsetHeight : 0;
+  H = (window.visualViewport ? window.visualViewport.height : window.innerHeight) - kh - sh;
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  cv.style.width = W+'px'; cv.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ship.x = W/2; ship.y = H - Math.max(70, H*0.11);
+  makeStars();
+  clearTimeout(bgTimer);
+  if(!bgReady) makeBackdrop(); else bgTimer = setTimeout(makeBackdrop, 220);
+}
+addEventListener('resize', resize);
+if(window.visualViewport) visualViewport.addEventListener('resize', resize);
+
+// ================= procedural noise =================
+function makeFbm(seed){
+  let s = seed; const R = () => (s = (s*16807) % 2147483647) / 2147483647;
+  const perm = [...Array(256).keys()];
+  for(let i=255;i>0;i--){ const j=Math.floor(R()*(i+1)); [perm[i],perm[j]]=[perm[j],perm[i]]; }
+  const p = new Uint16Array(512); for(let i=0;i<512;i++) p[i]=perm[i&255];
+  const val = new Float32Array(256); for(let i=0;i<256;i++) val[i]=R()*2-1;
+  const vn = (x,y) => {
+    const xi=Math.floor(x), yi=Math.floor(y), xf=x-xi, yf=y-yi;
+    const u=xf*xf*(3-2*xf), v=yf*yf*(3-2*yf);
+    const X=xi&255, Y=yi&255, X1=(xi+1)&255, Y1=(yi+1)&255;
+    const a=val[p[X+p[Y]]], b=val[p[X1+p[Y]]], c=val[p[X+p[Y1]]], d=val[p[X1+p[Y1]]];
+    return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
+  };
+  return (x,y,oct) => { let sum=0, amp=0.5, f=1; for(let i=0;i<oct;i++){ sum+=amp*vn(x*f,y*f); f*=2.03; amp*=0.5; } return sum; };
+}
+const fA = makeFbm(1337), fB = makeFbm(4242), fC = makeFbm(777);
+
+// ================= backdrop: one static picture per sector of the universe =================
+// Every 5 waves the ship jumps to a new sector with its own sky. Each sector is described as data; makeBackdrop() paints it.
+const SECTORS = [
+  { name:'Сатурн',
+    neb:{a:[30,110,170], b:[180,45,110], core:[255,190,160], amt:1, band:true, seed:0},
+    dust:1, galaxy:{x:0.74, y:0.18, s:0.06, col:'215,205,255', rot:-0.55},
+    planet:{kind:'gas', r:0.34, x:0.97, y:0.99, tilt:-0.36, freq:7, rings:true, rim:'255,215,160',
+      pal:[[228,206,168],[196,158,112],[150,108,74],[214,186,140],[238,222,190],[170,128,88]]},
+    moon:{x:0.13, y:0.17, r:0.022, tint:[1,0.98,1.04]} },
+  { name:'Ледяная граница',
+    neb:{a:[20,120,150], b:[70,110,200], core:[200,240,255], amt:0.8, band:true, seed:11},
+    dust:0.8,
+    planet:{kind:'gas', r:0.3, x:0.02, y:0.94, tilt:0.2, freq:3.2, rings:false, rim:'150,210,255',
+      pal:[[110,165,230],[86,138,212],[146,196,240],[70,118,196],[168,214,246],[98,152,222]]},
+    moon:{x:0.83, y:0.2, r:0.04, tint:[1.06,0.96,0.9], heart:true} },
+  { name:'Красный карлик',
+    neb:{a:[140,45,30], b:[215,115,40], core:[255,200,140], amt:0.85, band:true, seed:23},
+    dust:0.6, star:{x:1.04, y:0.06, r:0.5, col:[255,95,50]}, asteroids:true,
+    planet:{kind:'rock', r:0.2, x:0.07, y:0.86, rim:'255,150,100',
+      pal:[[178,92,58],[140,66,42],[206,124,82],[110,52,36]]} },
+  { name:'Изумрудная туманность',
+    neb:{a:[10,240,90], b:[70,200,120], core:[190,255,200], amt:2.6, band:false, seed:37},
+    dust:0.4, cluster:{x:0.3, y:0.32},
+    galaxy:{x:0.82, y:0.14, s:0.05, col:'200,255,220', rot:0.4},
+    galaxy2:{x:0.12, y:0.72, s:0.035, col:'230,210,255', rot:-0.9} },
+  { name:'Чёрная дыра',
+    neb:{a:[50,18,45], b:[130,40,40], core:[255,150,80], amt:0.55, band:true, seed:51},
+    dust:0.3, blackhole:{x:0.76, y:0.3, r:0.065} }
+];
+let sector = 0;
+const sectorOf = w => Math.floor((Math.max(1,w)-1)/5) % SECTORS.length;
+const bgc = document.createElement('canvas'), bx = bgc.getContext('2d');
+let planetCache = null, planetKey = '';
+function setSector(s){ if(s===sector && bgReady) return; sector = s; makeBackdrop(); }
+function makeBackdrop(){
+  const S = SECTORS[sector] || SECTORS[0];
+  bgc.width = Math.round(W*DPR); bgc.height = Math.round(H*DPR);
+  bx.setTransform(DPR,0,0,DPR,0,0);
+  bx.fillStyle = '#03050d'; bx.fillRect(0,0,W,H);
+  drawNebula(S.neb);
+  let seed = 99 + sector*17; const R = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  // milky-way star dust along a diagonal band
+  const nDust = Math.round(W*H/260*(S.dust||0));
+  for(let i=0;i<nDust;i++){
+    const t = R(), spread = (R()-0.5) * (R()*R()) * H*0.6;
+    const x = t*W + (R()-0.5)*40, y = H*0.1 + t*H*0.55 + spread;
+    const a = R()*0.5 * (1 - Math.min(1, Math.abs(spread)/(H*0.3)));
+    bx.fillStyle = 'rgba(225,232,255,'+a.toFixed(3)+')'; bx.fillRect(x,y,0.7,0.7);
+  }
+  // static stars
+  const nStatic = Math.round(W*H/1400);
+  for(let i=0;i<nStatic;i++){
+    const x=R()*W, y=R()*H, m=R(), a = 0.15 + Math.pow(m,3)*0.85;
+    const tint = R(); const c = tint<.15 ? '255,214,180' : (tint<.35 ? '190,210,255' : '235,240,255');
+    bx.fillStyle = 'rgba('+c+','+a.toFixed(3)+')'; const sz = m>.97 ? 1.6 : 0.9; bx.fillRect(x,y,sz,sz);
+    if(m>.985){ bx.globalCompositeOperation='lighter'; bx.globalAlpha=0.5; bx.drawImage(GLOW.white, x-8, y-8, 16, 16); bx.globalAlpha=1; bx.globalCompositeOperation='source-over'; }
+  }
+  if(S.galaxy) drawGalaxy(S.galaxy, R);
+  if(S.galaxy2) drawGalaxy(S.galaxy2, R);
+  if(S.cluster) drawCluster(S.cluster, R);
+  if(S.star) drawStar(S.star);
+  if(S.asteroids) drawAsteroids(R);
+  if(S.blackhole) drawBlackHole(S.blackhole);
+  if(S.planet) drawPlanet(S.planet);
+  if(S.moon){ const m=S.moon, mr = Math.max(9, Math.round(Math.min(W,H)*m.r)); bx.drawImage(renderMoon(mr, m), W*m.x-mr, H*m.y-mr, mr*2, mr*2); }
+  bgReady = true;
+}
+// nebula, computed at low resolution and upscaled (it is soft anyway)
+function drawNebula(n){
+  const SC = 3, nw = Math.ceil(W/SC), nh = Math.ceil(H/SC), Mx = Math.max(W,H), off = n.seed*7.31;
+  const nc = document.createElement('canvas'); nc.width=nw; nc.height=nh;
+  const nctx = nc.getContext('2d'), img = nctx.createImageData(nw,nh), D = img.data;
+  for(let j=0;j<nh;j++) for(let i=0;i<nw;i++){
+    const u = i*SC/Mx*3.2 + off, v = j*SC/Mx*3.2 + off*0.6;
+    const wx = fB(u*0.7+5, v*0.7, 3), wy = fB(u*0.7, v*0.7+9, 3);
+    let d = fA(u+wx*1.6, v+wy*1.6, 5)*0.5+0.5;
+    let spread = 0.7;
+    if(n.band){ const bandY = (j*SC)/H - (0.1 + (i*SC)/W*0.55); spread = 0.25 + Math.exp(-(bandY*bandY)/0.07)*0.95; }
+    d = Math.pow(Math.max(0, d-0.34)/0.66, 1.7) * spread * n.amt;
+    const mix = fB(u*0.5+20, v*0.5, 3)*0.5+0.5;
+    const dustLane = Math.max(0, fC(u*2.4+40, v*2.4+40, 4)) * 1.6;
+    const k = Math.max(0, 1 - dustLane) * d, core = Math.pow(Math.min(1,d), 3) * 1.4 * 0.45;
+    const r = (n.a[0]+(n.b[0]-n.a[0])*mix)*k + n.core[0]*core;
+    const g = (n.a[1]+(n.b[1]-n.a[1])*mix)*k + n.core[1]*core;
+    const b = (n.a[2]+(n.b[2]-n.a[2])*mix)*k + n.core[2]*core;
+    const o = (j*nw+i)*4;
+    D[o] = clamp(4 + r*0.55, 0, 255); D[o+1] = clamp(6 + g*0.55, 0, 255); D[o+2] = clamp(14 + b*0.6, 0, 255); D[o+3] = 255;
+  }
+  nctx.putImageData(img,0,0);
+  bx.imageSmoothingEnabled = true; bx.imageSmoothingQuality = 'high';
+  bx.drawImage(nc, 0, 0, W, H);
+}
+function drawGalaxy(gl, R){
+  const gx = W*gl.x, gy = H*gl.y, gs = Math.min(W,H)*gl.s;
+  bx.save(); bx.translate(gx,gy); bx.rotate(gl.rot); bx.scale(1,0.38); bx.globalCompositeOperation='lighter';
+  for(let i=0;i<700;i++){
+    const arm = i%2, q = R(), a = q*Math.PI*3.2 + arm*Math.PI, rr = gs*0.1 + q*gs*1.6;
+    bx.fillStyle = 'rgba('+gl.col+','+(0.35*(1-q)).toFixed(3)+')';
+    bx.fillRect(Math.cos(a)*rr+(R()-.5)*gs*0.25, Math.sin(a)*rr+(R()-.5)*gs*0.25, 1, 1);
+  }
+  bx.globalAlpha = 0.55; bx.drawImage(GLOW.white, -gs*0.9, -gs*0.9, gs*1.8, gs*1.8); bx.globalAlpha = 1;
+  bx.restore(); bx.globalCompositeOperation='source-over';
+}
+// a dense, bright open star cluster
+function drawCluster(c, R){
+  const cx = W*c.x, cy = H*c.y, rad = Math.min(W,H)*0.16;
+  bx.save(); bx.globalCompositeOperation='lighter';
+  const haze = bx.createRadialGradient(cx,cy,0,cx,cy,rad); haze.addColorStop(0,'rgba(200,255,230,.18)'); haze.addColorStop(1,'rgba(200,255,230,0)');
+  bx.fillStyle = haze; bx.beginPath(); bx.arc(cx,cy,rad,0,7); bx.fill();
+  for(let i=0;i<260;i++){
+    const a = R()*Math.PI*2, d = Math.pow(R(),1.8)*rad, x = cx+Math.cos(a)*d, y = cy+Math.sin(a)*d, m = R();
+    bx.fillStyle = 'rgba(235,255,245,'+(0.3+m*0.7).toFixed(3)+')'; bx.fillRect(x,y,m>0.9?1.6:1,m>0.9?1.6:1);
+    if(m>0.93){ bx.globalAlpha=0.6; bx.drawImage(GLOW.white, x-7, y-7, 14, 14); bx.globalAlpha=1; }
+  }
+  bx.restore();
+}
+// a red dwarf star rising from the screen edge
+function drawStar(s){
+  const cx = W*s.x, cy = H*s.y, r = Math.min(W,H)*s.r, [cr,cg,cb] = s.col;
+  bx.save(); bx.globalCompositeOperation='lighter';
+  const halo = bx.createRadialGradient(cx,cy,r*0.2,cx,cy,r*2.2);
+  halo.addColorStop(0,'rgba('+cr+','+cg+','+cb+',.35)'); halo.addColorStop(0.4,'rgba('+cr+','+cg+','+cb+',.12)'); halo.addColorStop(1,'rgba('+cr+','+cg+','+cb+',0)');
+  bx.fillStyle = halo; bx.fillRect(0,0,W,H);
+  bx.restore();
+  const disk = bx.createRadialGradient(cx-r*0.2,cy+r*0.2,r*0.1,cx,cy,r);
+  disk.addColorStop(0,'#fff1d6'); disk.addColorStop(0.35,'#ffb070'); disk.addColorStop(0.8,'#e2502c'); disk.addColorStop(1,'#a8281a');
+  bx.fillStyle = disk; bx.beginPath(); bx.arc(cx,cy,r,0,7); bx.fill();
+  // granulation
+  bx.save(); bx.beginPath(); bx.arc(cx,cy,r,0,7); bx.clip(); bx.globalAlpha = 0.06;
+  for(let i=0;i<900;i++){ const a=Math.random()*7, d=Math.sqrt(Math.random())*r; bx.fillStyle = Math.random()<0.5 ? '#ffd9a0' : '#7a1c10'; bx.beginPath(); bx.arc(cx+Math.cos(a)*d, cy+Math.sin(a)*d, r*(0.008+Math.random()*0.014), 0, 7); bx.fill(); }
+  bx.restore();
+}
+// a diagonal belt of lumpy, sun-lit rocks
+function drawAsteroids(R){
+  for(let i=0;i<46;i++){
+    const t = R(), x = t*W*1.1 - W*0.05, y = H*0.62 - t*H*0.42 + (R()-0.5)*H*0.12, s = 2 + Math.pow(R(),3)*14;
+    bx.save(); bx.translate(x,y); bx.rotate(R()*7);
+    bx.beginPath(); const n = 7;
+    for(let k=0;k<n;k++){ const a=k/n*Math.PI*2, rr = s*(0.7+R()*0.45); bx.lineTo(Math.cos(a)*rr, Math.sin(a)*rr); }
+    bx.closePath();
+    const g = bx.createLinearGradient(s,-s,-s,s); g.addColorStop(0,'#9a7a66'); g.addColorStop(0.5,'#4a382e'); g.addColorStop(1,'#1a1310');
+    bx.fillStyle = g; bx.fill(); bx.restore();
+  }
+}
+// a black hole: lensed photon ring, glowing accretion disk passing behind and in front of the shadow
+function drawBlackHole(b){
+  const cx = W*b.x, cy = H*b.y, r = Math.min(W,H)*b.r, tilt = -0.18;
+  bx.save(); bx.globalCompositeOperation='lighter';
+  const halo = bx.createRadialGradient(cx,cy,r,cx,cy,r*6); halo.addColorStop(0,'rgba(255,140,60,.22)'); halo.addColorStop(1,'rgba(255,90,40,0)');
+  bx.fillStyle = halo; bx.beginPath(); bx.arc(cx,cy,r*6,0,7); bx.fill();
+  bx.restore();
+  const disk = front => {
+    bx.save(); bx.translate(cx,cy); bx.rotate(tilt); bx.globalCompositeOperation='lighter';
+    for(let k=0;k<70;k++){
+      const q = k/69, rx = r*(1.35 + q*2.4), ry = rx*0.2;
+      const R2 = 255, G2 = Math.round(235 - q*170), B2 = Math.round(190 - q*170);
+      bx.strokeStyle = 'rgba('+R2+','+G2+','+B2+','+((1-q)*0.22).toFixed(3)+')'; bx.lineWidth = r*0.06;
+      bx.beginPath(); bx.ellipse(0,0,rx,ry,0, front?0:Math.PI, front?Math.PI:Math.PI*2); bx.stroke();
+    }
+    bx.restore();
+  };
+  disk(false);
+  // lensed light bent over the top of the shadow
+  bx.save(); bx.globalCompositeOperation='lighter';
+  for(let k=0;k<14;k++){ bx.strokeStyle='rgba(255,'+(200-k*8)+','+(140-k*8)+','+(0.16-k*0.01).toFixed(3)+')'; bx.lineWidth=r*0.05; bx.beginPath(); bx.arc(cx,cy,r*(1.08+k*0.035),0,7); bx.stroke(); }
+  bx.restore();
+  bx.fillStyle = '#000'; bx.beginPath(); bx.arc(cx,cy,r,0,7); bx.fill();
+  disk(true);
+}
+function drawPlanet(p){
+  const pr = Math.round(Math.min(W,H)*p.r), px = W*p.x, py = H*p.y, tilt = p.tilt||0;
+  const key = sector+':'+pr;
+  if(planetKey !== key){ planetCache = renderPlanet(pr, p); planetKey = key; }
+  if(p.rings) drawRings(px,py,pr,tilt,false);
+  bx.drawImage(planetCache, px-pr-2, py-pr-2, pr*2+4, pr*2+4);
+  // atmospheric rim on the lit limb
+  bx.save(); bx.globalCompositeOperation='lighter';
+  const rim = bx.createRadialGradient(px-pr*0.25, py-pr*0.25, pr*0.9, px, py, pr*1.08);
+  rim.addColorStop(0,'rgba('+p.rim+',0)'); rim.addColorStop(0.8,'rgba('+p.rim+',.16)'); rim.addColorStop(1,'rgba('+p.rim+',0)');
+  bx.fillStyle = rim; bx.beginPath(); bx.arc(px,py,pr*1.08,0,7); bx.fill(); bx.restore();
+  if(p.rings) drawRings(px,py,pr,tilt,true);
+}
+function renderPlanet(pr, p){
+  const S = pr*2+4, c = document.createElement('canvas'); c.width=S; c.height=S;
+  const g = c.getContext('2d'), img = g.createImageData(S,S), D = img.data;
+  const Lx=-0.62, Ly=-0.55, Lz=0.56, tilt=p.tilt||0, ct=Math.cos(tilt), st=Math.sin(tilt), pal=p.pal, n=pal.length;
+  for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+    const nx=(x-S/2)/pr, ny=(y-S/2)/pr, r2=nx*nx+ny*ny;
+    if(r2>1.0) continue;
+    const nz=Math.sqrt(1-r2);
+    let r, gg, bb;
+    if(p.kind==='rock'){
+      // rocky world: mottled terrain plus darker craters
+      const m = fA(nx*2.6+3, ny*2.6+3, 5)*0.5+0.5, cr = fC(nx*7+11, ny*7+11, 3);
+      const idx = Math.min(n-1, Math.floor(m*n)), c0 = pal[idx];
+      const crater = 1 - clamp((cr-0.12)*2.2, 0, 0.22);   // soft-edged darker basins
+      r = c0[0]*crater; gg = c0[1]*crater; bb = c0[2]*crater;
+    } else {
+      // gas or ice giant: banded clouds
+      const ty = nx*st + ny*ct, tx = nx*ct - ny*st, lon = Math.atan2(tx, nz);
+      const b = ty*(p.freq||7) + fA(lon*1.8, ty*9, 4)*0.9 + fB(lon*6, ty*26, 3)*0.18;
+      const f = b - Math.floor(b), idx = Math.floor(b);
+      const c0 = pal[((idx%n)+n)%n], c1 = pal[(((idx+1)%n)+n)%n], sm = f*f*(3-2*f);
+      r = c0[0]+(c1[0]-c0[0])*sm; gg = c0[1]+(c1[1]-c0[1])*sm; bb = c0[2]+(c1[2]-c0[2])*sm;
+    }
+    const dl = nx*Lx + ny*Ly + nz*Lz;
+    const lit = clamp((dl+0.08)/0.6, 0, 1); const shade = Math.pow(lit, 1.2) * (0.5 + 0.5*nz) + 0.025;
+    const edge = clamp((1-Math.sqrt(r2))*pr, 0, 1);
+    const o=(y*S+x)*4;
+    D[o]=r*shade; D[o+1]=gg*shade; D[o+2]=bb*shade*1.02; D[o+3]=255*edge;
+  }
+  g.putImageData(img,0,0); return c;
+}
+function renderMoon(mr, m){
+  const S = mr*2, c = document.createElement('canvas'); c.width=S; c.height=S;
+  const g = c.getContext('2d'), img = g.createImageData(S,S), D = img.data, tn = (m && m.tint) || [1,0.98,1.04];
+  for(let y=0;y<S;y++) for(let x=0;x<S;x++){
+    const nx=(x-mr+0.5)/mr, ny=(y-mr+0.5)/mr, r2=nx*nx+ny*ny; if(r2>1) continue;
+    const nz=Math.sqrt(1-r2), dl = nx*-0.62 + ny*-0.55 + nz*0.56;
+    const tex = 0.75 + fC(nx*3+7, ny*3+7, 4)*0.5;
+    // a pale heart-shaped plain, like Pluto's
+    const heart = m && m.heart && ((nx+0.15)*(nx+0.15)*1.4 + (ny-0.25)*(ny-0.25) < 0.16) ? 1.35 : 1;
+    const sh = clamp((dl+0.05)/0.7,0,1)*tex*heart + 0.02, v = 175*sh;
+    const o=(y*S+x)*4; D[o]=clamp(v*tn[0],0,255); D[o+1]=clamp(v*tn[1],0,255); D[o+2]=clamp(v*tn[2],0,255); D[o+3]=255*clamp((1-Math.sqrt(r2))*mr,0,1);
+  }
+  g.putImageData(img,0,0); return c;
+}
+function drawRings(px,py,pr,tilt,front){
+  bx.save(); bx.translate(px,py); bx.rotate(tilt);
+  let s = 31; const R = () => (s = (s*16807) % 2147483647) / 2147483647;
+  for(let k=0;k<90;k++){
+    const rr = pr*(1.32 + k*0.0105);
+    const gap = (k>48 && k<54) ? 0.15 : 1;           // Cassini-like division
+    const a = (0.05 + R()*0.16) * gap * (front?1:0.7);
+    bx.beginPath(); bx.ellipse(0,0,rr,rr*0.2,0, front?0:Math.PI, front?Math.PI:Math.PI*2);
+    const warm = 180 + R()*50;
+    bx.strokeStyle = 'rgba('+(warm|0)+','+((warm*0.9)|0)+','+((warm*0.75)|0)+','+a.toFixed(3)+')';
+    bx.lineWidth = pr*0.012; bx.stroke();
+  }
+  bx.restore();
+}
+
+// ================= sprites =================
+function makeGlow(r,g,b){
+  const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d');
+  const gr=x.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,`rgba(${Math.min(255,r+110)},${Math.min(255,g+110)},${Math.min(255,b+110)},1)`);
+  gr.addColorStop(0.18,`rgba(${r},${g},${b},.6)`);
+  gr.addColorStop(0.45,`rgba(${r},${g},${b},.16)`);
+  gr.addColorStop(1,`rgba(${r},${g},${b},0)`);
+  x.fillStyle=gr; x.fillRect(0,0,128,128); return c;
+}
+const GLOW = {
+  white:makeGlow(255,240,225), cyan:makeGlow(110,210,255), fire:makeGlow(255,140,50), ember:makeGlow(220,60,30),
+  red:makeGlow(255,60,45), teal:makeGlow(60,210,195), orange:makeGlow(255,130,50), violet:makeGlow(160,120,255), plasma:makeGlow(255,110,60), yellow:makeGlow(255,205,50), blue:makeGlow(70,140,255), green:makeGlow(60,230,120)
+};
+const SMOKE = (()=>{ const c=document.createElement('canvas'); c.width=c.height=96; const x=c.getContext('2d');
+  const gr=x.createRadialGradient(48,48,0,48,48,48); gr.addColorStop(0,'rgba(70,74,88,.55)'); gr.addColorStop(.6,'rgba(50,54,66,.22)'); gr.addColorStop(1,'rgba(40,44,56,0)');
+  x.fillStyle=gr; x.fillRect(0,0,96,96); return c; })();
+
+function metal(g,R,dark){
+  const m=g.createLinearGradient(-R,0,R,0);
+  if(dark){ m.addColorStop(0,'#101218'); m.addColorStop(.35,'#3a404c'); m.addColorStop(.5,'#6b7484'); m.addColorStop(.62,'#2f343e'); m.addColorStop(1,'#0c0e12'); }
+  else { m.addColorStop(0,'#3a424e'); m.addColorStop(.3,'#a9b3c1'); m.addColorStop(.48,'#eef3f8'); m.addColorStop(.62,'#8f99a8'); m.addColorStop(1,'#2a3038'); }
+  return m;
+}
+function sprite(R, draw){
+  const half = Math.ceil(R*1.9), S = half*2, c = document.createElement('canvas');
+  c.width = c.height = S*2; const g = c.getContext('2d'); g.scale(2,2); g.translate(half,half);
+  draw(g,R); c.half = half; return c;
+}
+const SPR = {};
+// enemy drone, nose toward +y. Colour shows word length:
+// yellow "scout" ≤3 letters (incl. carrier launches) · red 4–6 · blue 7–9 · green 10+
+const DRONE_PAL = {
+  basic:  {hull:null,                                              eye:['#ffb0a0','#a01a14','#1a0303']},
+  scout:  {hull:['#2e2406','#9c7c16','#f4d460','#856812','#221a04'], eye:['#fff6c0','#c79a10','#1e1602']},
+  blue:   {hull:null, eye:['#dcefff','#2f74d8','#03122a']},   // grey hull like the red drone, blue lights
+  green:  {hull:null, eye:['#e2ffe9','#25b25a','#022010']}    // grey hull, green lights
+};
+function droneSprite(pal){ return sprite(14,(g,R)=>{
+  g.beginPath();
+  g.moveTo(0,R*1.4); g.lineTo(R*0.32,R*0.45); g.lineTo(R*1.1,-R*0.5); g.lineTo(R*0.95,-R*0.8); g.lineTo(R*0.28,-R*0.4); g.lineTo(R*0.18,-R*0.75);
+  g.lineTo(-R*0.18,-R*0.75); g.lineTo(-R*0.28,-R*0.4); g.lineTo(-R*0.95,-R*0.8); g.lineTo(-R*1.1,-R*0.5); g.lineTo(-R*0.32,R*0.45); g.closePath();
+  if(pal.hull){ const m=g.createLinearGradient(-R,0,R,0); [0,.33,.5,.64,1].forEach((p,i)=>m.addColorStop(p,pal.hull[i])); g.fillStyle=m; }
+  else g.fillStyle=metal(g,R,true);
+  g.fill();
+  g.strokeStyle='rgba(200,215,235,.28)'; g.lineWidth=0.6; g.stroke();
+  g.strokeStyle='rgba(0,0,0,.55)'; g.lineWidth=0.5;
+  g.beginPath(); g.moveTo(0,R*1.2); g.lineTo(0,-R*0.6); g.moveTo(R*0.3,R*0.2); g.lineTo(R*0.85,-R*0.55); g.moveTo(-R*0.3,R*0.2); g.lineTo(-R*0.85,-R*0.55); g.stroke();
+  const s=g.createRadialGradient(0,R*0.6,0,0,R*0.6,R*0.25);
+  s.addColorStop(0,pal.eye[0]); s.addColorStop(.4,pal.eye[1]); s.addColorStop(1,pal.eye[2]);
+  g.fillStyle=s; g.beginPath(); g.ellipse(0,R*0.6,R*0.16,R*0.26,0,0,7); g.fill();
+}); }
+for(const k in DRONE_PAL) SPR[k] = droneSprite(DRONE_PAL[k]);
+SPR.carrier = sprite(26,(g,R)=>{
+  g.beginPath();
+  g.moveTo(0,R*1.3); g.lineTo(R*0.55,R*0.85); g.lineTo(R*0.75,-R*0.6); g.lineTo(R*0.5,-R*1.15); g.lineTo(-R*0.5,-R*1.15); g.lineTo(-R*0.75,-R*0.6); g.lineTo(-R*0.55,R*0.85); g.closePath();
+  g.fillStyle=metal(g,R*0.8,true); g.fill(); g.strokeStyle='rgba(200,215,235,.25)'; g.lineWidth=0.8; g.stroke();
+  g.strokeStyle='rgba(0,0,0,.5)'; g.lineWidth=0.6;
+  for(let i=-3;i<=3;i++){ g.beginPath(); g.moveTo(-R*0.7,i*R*0.3); g.lineTo(R*0.7,i*R*0.3); g.stroke(); }
+  // hangar bays
+  for(let i=0;i<3;i++){ const y=-R*0.55+i*R*0.45;
+    for(const sx of [-1,1]){ const gr=g.createLinearGradient(sx*R*0.72,0,sx*R*0.45,0); gr.addColorStop(0,'rgba(90,240,220,.9)'); gr.addColorStop(1,'rgba(20,80,80,.2)');
+      g.fillStyle=gr; g.fillRect(sx>0?R*0.45:-R*0.72, y, R*0.27, R*0.16); } }
+  g.fillStyle=metal(g,R*0.25,false); g.fillRect(-R*0.18,-R*1.05,R*0.36,R*0.45);
+});
+SPR.gunner = sprite(20,(g,R)=>{
+  for(let i=-1;i<=1;i++){ g.save(); g.rotate(i*0.3); g.fillStyle=metal(g,R*0.12,true); g.fillRect(-R*0.09,R*0.2,R*0.18,R*1.05);
+    g.fillStyle='#2a1206'; g.fillRect(-R*0.11,R*1.15,R*0.22,R*0.12); g.restore(); }
+  g.beginPath(); g.moveTo(-R*1.05,-R*0.65); g.lineTo(R*1.05,-R*0.65); g.lineTo(R*0.75,R*0.45); g.lineTo(-R*0.75,R*0.45); g.closePath();
+  g.fillStyle=metal(g,R,true); g.fill(); g.strokeStyle='rgba(200,215,235,.25)'; g.lineWidth=0.7; g.stroke();
+  g.strokeStyle='rgba(0,0,0,.5)'; g.beginPath(); g.moveTo(-R*0.6,-R*0.1); g.lineTo(R*0.6,-R*0.1); g.moveTo(0,-R*0.65); g.lineTo(0,R*0.45); g.stroke();
+});
+SPR.boss = sprite(34,(g,R)=>{
+  g.beginPath(); for(let i=0;i<6;i++){ const a=i/6*Math.PI*2+Math.PI/6; g.lineTo(Math.cos(a)*R, Math.sin(a)*R); } g.closePath();
+  const m=g.createRadialGradient(-R*0.3,-R*0.3,R*0.1,0,0,R*1.1); m.addColorStop(0,'#6b7280'); m.addColorStop(.5,'#2c313b'); m.addColorStop(1,'#0b0d12');
+  g.fillStyle=m; g.fill(); g.strokeStyle='rgba(200,210,235,.3)'; g.lineWidth=1; g.stroke();
+  g.strokeStyle='rgba(0,0,0,.6)'; g.lineWidth=0.8;
+  for(let i=0;i<6;i++){ const a=i/6*Math.PI*2+Math.PI/6; g.beginPath(); g.moveTo(Math.cos(a)*R*0.45,Math.sin(a)*R*0.45); g.lineTo(Math.cos(a)*R*0.95,Math.sin(a)*R*0.95); g.stroke(); }
+  g.beginPath(); g.arc(0,0,R*0.45,0,7); g.fillStyle='#14161d'; g.fill(); g.strokeStyle='rgba(170,140,255,.6)'; g.stroke();
+  const c=g.createRadialGradient(0,0,0,0,0,R*0.3); c.addColorStop(0,'#e8dcff'); c.addColorStop(.4,'#7a55e0'); c.addColorStop(1,'#1a1030');
+  g.beginPath(); g.arc(0,0,R*0.3,0,7); g.fillStyle=c; g.fill();
+});
+// player, nose toward -y
+SPR.player = sprite(18,(g,R)=>{
+  g.fillStyle='#1b2028'; g.beginPath(); g.arc(R*0.36,R*0.95,R*0.17,0,7); g.arc(-R*0.36,R*0.95,R*0.17,0,7); g.fill();
+  g.beginPath();
+  g.moveTo(0,-R*1.45); g.lineTo(R*0.28,-R*0.6); g.lineTo(R*0.42,R*0.05); g.lineTo(R*1.15,R*0.75); g.lineTo(R*1.1,R*0.95); g.lineTo(R*0.5,R*0.8);
+  g.lineTo(R*0.36,R*1.0); g.lineTo(-R*0.36,R*1.0); g.lineTo(-R*0.5,R*0.8); g.lineTo(-R*1.1,R*0.95); g.lineTo(-R*1.15,R*0.75); g.lineTo(-R*0.42,R*0.05); g.lineTo(-R*0.28,-R*0.6); g.closePath();
+  g.fillStyle=metal(g,R*0.9,false); g.fill(); g.strokeStyle='rgba(20,24,30,.7)'; g.lineWidth=0.6; g.stroke();
+  g.strokeStyle='rgba(30,36,44,.55)'; g.lineWidth=0.5;
+  g.beginPath(); g.moveTo(R*0.42,R*0.05); g.lineTo(R*0.9,R*0.78); g.moveTo(-R*0.42,R*0.05); g.lineTo(-R*0.9,R*0.78); g.moveTo(0,-R*0.2); g.lineTo(0,R*0.95); g.stroke();
+  const gl=g.createLinearGradient(0,-R*1.0,0,-R*0.2); gl.addColorStop(0,'#d8f6ff'); gl.addColorStop(.35,'#3a7fa6'); gl.addColorStop(1,'#0b2233');
+  g.fillStyle=gl; g.beginPath(); g.ellipse(0,-R*0.55,R*0.15,R*0.4,0,0,7); g.fill();
+  g.fillStyle='rgba(127,227,255,.8)'; g.fillRect(R*0.62,R*0.48,R*0.32,R*0.06); g.fillRect(-R*0.94,R*0.48,R*0.32,R*0.06);
+});
+function drawSprite(spr,x,y,ang,scale=1){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(ang); const h=spr.half*scale; ctx.drawImage(spr,-h,-h,h*2,h*2); ctx.restore();
+}
+function glow(spr,x,y,size,alpha){ ctx.globalAlpha=alpha; ctx.drawImage(spr,x-size/2,y-size/2,size,size); }
+
+// ================= live stars =================
+function makeStars(){
+  stars=[]; const n=Math.round(W*H/(LOW ? 8000 : 5200));
+  for(let i=0;i<n;i++) stars.push({x:Math.random()*W,y:Math.random()*H,z:Math.random()*0.9+0.1,tw:Math.random()*6});
+  dust=[]; for(let i=0;i<Math.round(W*H/60000)+8;i++) dust.push({x:Math.random()*W,y:Math.random()*H,s:rnd(0.6,1)});
+}
+let comets=[], cometT=6;
+
+// ================= storage =================
+function loadBest(){ try{ return +localStorage.getItem('bukvoboy.best')||0; }catch(e){ return 0; } }
+function saveBest(v){ try{ localStorage.setItem('bukvoboy.best', String(v)); }catch(e){} }
+let best = loadBest();
+function showBest(){ $('bestLine').textContent = best ? 'Рекорд: '+best.toLocaleString('ru-RU') : ''; }
+showBest();
+
+// ================= audio: synthesized, with convolution reverb =================
+let AC=null, master=null, rev=null, noiseBuf=null, brownBuf=null, ambGain=null, sfxOut=null, sfxRev=null, ambLevel=0.5;
+const readPref = (k,d) => { try{ const v=localStorage.getItem(k); return v===null ? d : v==='1'; }catch(e){ return d; } };
+let musicOn = readPref('bukvoboy.music', true), sfxOn = readPref('bukvoboy.sfx', true);
+function initAudio(){
+  if(AC){ if(AC.state==='suspended') AC.resume(); return; }
+  // on phones ask for a slightly bigger audio buffer: a little more latency, far fewer dropouts
+  try{ const Ctx = window.AudioContext||window.webkitAudioContext; AC = LOW ? new Ctx({latencyHint:'balanced'}) : new Ctx(); }catch(e){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e2){ AC=null; return; } }
+  const sr = AC.sampleRate;
+  const comp = AC.createDynamicsCompressor();
+  comp.threshold.value=-16; comp.knee.value=10; comp.ratio.value=5; comp.attack.value=0.002; comp.release.value=0.3;
+  master = AC.createGain(); master.gain.value = 0.85; master.connect(comp); comp.connect(AC.destination);
+  sfxOut = AC.createGain(); sfxOut.gain.value = sfxOn?1:0; sfxOut.connect(master);
+  noiseBuf = AC.createBuffer(1, sr*2, sr); { const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+  brownBuf = AC.createBuffer(2, sr*6, sr);
+  for(let ch=0;ch<2;ch++){ const d=brownBuf.getChannelData(ch); let l=0; for(let i=0;i<d.length;i++){ l=(l+0.02*(Math.random()*2-1))/1.02; d[i]=l*3.5; } }
+  rev = AC.createConvolver();
+  // reverb impulse: on phones a shorter mono one (a convolver is the single most expensive node)
+  const irCh = LOW ? 1 : 2, len = Math.floor(sr*(LOW ? 1.3 : 2.4)), ir = AC.createBuffer(irCh, len, sr);
+  for(let ch=0;ch<irCh;ch++){ const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.4); }
+  rev.buffer = ir; const rg = AC.createGain(); rg.gain.value = 0.42; rev.connect(rg); rg.connect(master);
+  sfxRev = AC.createGain(); sfxRev.gain.value = sfxOn?1:0; sfxRev.connect(rev);
+  transOut = AC.createGain(); transOut.gain.value = sfxOn?1.3:0; transOut.connect(master);
+  transRev = AC.createGain(); transRev.gain.value = sfxOn?1:0; transRev.connect(rev);
+  DIST = new Float32Array(1024); for(let i=0;i<1024;i++){ const x=i/511.5-1; DIST[i]=Math.tanh(x*3.2); }
+  BOOMS = ensureBoomSet(boomStyle);
+  prerenderShots();
+  startAmbient();
+}
+let BOOMS=null, DIST=null;
+let boomStyle = (()=>{ try{ return localStorage.getItem('bukvoboy.boom') || 'cinema'; }catch(e){ return 'cinema'; } })();
+function setBoomStyle(s, preview){
+  if(!BOOM_PRESETS[s]) s = 'cinema';
+  boomStyle = s; try{ localStorage.setItem('bukvoboy.boom', s); }catch(e){}
+  for(const b of document.querySelectorAll('[data-boom]')) b.setAttribute('aria-pressed', String(b.dataset.boom===s));
+  if(!preview) return;
+  initAudio(); if(!AC) return;
+  BOOMS = ensureBoomSet(s);
+  SFX.explode(W*0.35, 1);
+  setTimeout(()=>SFX.bigBoom(W*0.65), 900);
+}
+// Explosion synthesis, rendered once into buffers. No tonal "drum" sweeps:
+// a bright noise crack, a body of noise under a closing low-pass, a brown-noise sub rumble,
+// and dozens of short secondary detonations (grains) scattered mostly early, all soft-clipped.
+// Three explosion styles the player can pick and preview in the menu.
+// punch = short low thud under the blast (pf Hz), body = low-pass of the noise body,
+// bright/crack = how much and how long the initial high crack lasts, sub = rumble level, drive = saturation.
+const BOOM_PRESETS = {
+  cinema: { small:{dur:0.9,grains:6, bright:0.28,crack:0.05,punch:1.3,pf:58,body:260,sub:1.6,drive:2.0},
+            med:  {dur:1.4,grains:12,bright:0.24,crack:0.05,punch:1.5,pf:50,body:210,sub:1.9,drive:2.2},
+            big:  {dur:2.3,grains:22,bright:0.2, crack:0.05,punch:1.7,pf:42,body:170,sub:2.2,drive:2.4} },
+  // soft: a muffled, pillowy "пуфф" — almost no highs, barely any saturation
+  soft:   { small:{dur:0.8,grains:4, bright:0.06,crack:0.03,punch:0.8,pf:50,body:160,sub:1.4,drive:1.05,lp:1500},
+            med:  {dur:1.2,grains:8, bright:0.06,crack:0.03,punch:0.9,pf:46,body:150,sub:1.5,drive:1.05,lp:1400},
+            big:  {dur:1.9,grains:14,bright:0.05,crack:0.03,punch:1.0,pf:42,body:140,sub:1.6,drive:1.1, lp:1300} },
+  // simple: a light, quiet "пф": soft noise puff with no bass (high-passed) and no sharp top, played at low volume
+  simple: { gainMul:0.4, small:{comic:true,dur:0.3,freq:900}, med:{comic:true,dur:0.45,freq:700}, big:{comic:true,dur:0.7,freq:520} }
+};
+function genComic(p){
+  const sr = AC.sampleRate, n = Math.floor(sr*p.dur), buf = AC.createBuffer(2, n, sr), TAU = Math.PI*2;
+  const ah = Math.exp(-TAU*220/sr);   // one-pole high-pass at ~220 Hz removes the bass
+  let peak = 0;
+  for(let ch=0; ch<2; ch++){
+    const d = buf.getChannelData(ch); let y1=0, y2=0, hx=0, hy=0;
+    for(let i=0;i<n;i++){
+      const q = i/n, fc = p.freq*Math.pow(250/p.freq, q);   // low-pass glides down, never below 250 Hz
+      const att = Math.min(1, i/(sr*0.006));                  // 6 ms fade-in: no click at the start
+      const a = 1 - Math.exp(-TAU*fc/sr), x = (Math.random()*2-1)*Math.pow(1-q,2)*att;
+      y1 += a*(x-y1); y2 += a*(y1-y2);
+      hy = ah*(hy + y2 - hx); hx = y2; d[i] = hy;
+      const v = Math.abs(hy); if(v>peak) peak=v;
+    }
+  }
+  const k = 0.7/(peak||1);
+  for(let ch=0; ch<2; ch++){ const d=buf.getChannelData(ch); for(let i=0;i<n;i++) d[i]*=k; }
+  return buf;
+}
+const BOOMSETS = {};
+function ensureBoomSet(style){
+  if(!BOOM_PRESETS[style]) style = 'cinema';
+  if(!BOOMSETS[style]){ const P = BOOM_PRESETS[style], g = p => p.comic ? genComic(p) : genBoom(p);
+    BOOMSETS[style] = {small:g(P.small), med:g(P.med), big:g(P.big), gainMul:P.gainMul||1}; }
+  return BOOMSETS[style];
+}
+function genBoom(p){
+  const dur = p.dur, nGrains = p.grains, bright = p.bright;
+  const sr = AC.sampleRate, n = Math.floor(sr*dur), buf = AC.createBuffer(2, n, sr), TAU = Math.PI*2;
+  let peak = 0;
+  for(let ch=0; ch<2; ch++){
+    const d = buf.getChannelData(ch);
+    let y1=0, y2=0, br=0, s1=0, s2=0, ph=0;
+    for(let i=0;i<n;i++){
+      const t = i/sr;
+      if(p.punch && t<0.3){ // low thud: sub-bass sine with a tiny pitch drop, gone within ~0.2 s
+        const f = p.pf*(1+0.8*Math.exp(-t/0.02)); ph += TAU*f/sr;
+        d[i] = Math.sin(ph)*p.punch*Math.exp(-t/0.07)*(t<0.002?t/0.002:1);
+      }
+      const env = t<0.003 ? t/0.003 : Math.exp(-t/(dur*0.22));
+      const fc = 60 + bright*5200*Math.exp(-t/p.crack) + p.body*Math.exp(-t/(dur*0.25));
+      const a = 1 - Math.exp(-TAU*fc/sr);
+      const x = Math.random()*2-1;
+      y1 += a*(x-y1); y2 += a*(y1-y2);
+      br = (br + 0.02*(Math.random()*2-1))/1.02;
+      // sub rumble: brown noise, low-passed again around 90 Hz
+      const as = 1 - Math.exp(-TAU*90/sr); s1 += as*(br-s1); s2 += as*(s1-s2);
+      const sub = s2 * 14 * p.sub * (t<0.01 ? t/0.01 : Math.exp(-t/(dur*0.4)));
+      d[i] += y2*env*2.6 + sub;
+    }
+    for(let g=0; g<nGrains; g++){
+      const onset = dur*0.65*Math.pow(Math.random(),1.7);
+      const glen = 0.03 + Math.random()*0.28;
+      const amp = (0.25 + Math.random()*0.75) * Math.exp(-onset/(dur*0.3));
+      const gfc = 150 + Math.random()*(2200*bright+300);
+      const a = 1 - Math.exp(-TAU*gfc/sr);
+      const i0 = Math.floor(onset*sr), i1 = Math.min(n, i0 + Math.floor(glen*sr*1.5));
+      let q1=0, q2=0;
+      for(let i=i0;i<i1;i++){
+        const tt = (i-i0)/sr, e = tt<0.002 ? tt/0.002 : Math.exp(-tt/(glen/3));
+        const x = Math.random()*2-1; q1 += a*(x-q1); q2 += a*(q1-q2);
+        d[i] += q2*e*amp*3;
+      }
+    }
+    for(let i=0;i<n;i++) d[i] = Math.tanh(d[i]*p.drive);
+    if(p.lp){ // final smoothing low-pass so nothing harsh is left on top
+      const a = 1 - Math.exp(-TAU*p.lp/sr); let z1=0, z2=0;
+      for(let i=0;i<n;i++){ z1 += a*(d[i]-z1); z2 += a*(z1-z2); d[i] = z2; }
+    }
+    for(let i=0;i<n;i++){ const v=Math.abs(d[i]); if(v>peak) peak=v; }
+  }
+  const k = 0.95/(peak||1);
+  for(let ch=0; ch<2; ch++){ const d=buf.getChannelData(ch); for(let i=0;i<n;i++) d[i]*=k; }
+  return buf;
+}
+function playBuf(buf,x,gain,rate,wet,delay=0){
+  const t=AC.currentTime+delay, s=AC.createBufferSource(); s.buffer=buf; s.playbackRate.value=rate;
+  const g=AC.createGain(); g.gain.value=gain*((BOOMS&&BOOMS.gainMul)||1); s.connect(g); g.connect(bus(panOf(x)*0.45,wet)); s.start(t);
+}
+// ---------- pre-rendered shots: the blaster and the hit click are rendered once, offline, into buffers ----------
+// They sound identical to the live synthesis but cost a single buffer source per shot — key for phones.
+const SHOTBUF = { shots: {}, impact: null };
+function playShot(buf, x, rate, gain, wet, delay=0){
+  const t=AC.currentTime+delay, s=AC.createBufferSource(); s.buffer=buf; s.playbackRate.value=rate;
+  const g=AC.createGain(); g.gain.value=gain; s.connect(g); g.connect(bus(panOf(x)*0.5, wet)); s.start(t);
+}
+function renderOffline(len, build){
+  const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if(!OC) return Promise.resolve(null);
+  try{
+    const ctx = new OC(1, Math.ceil(AC.sampleRate*len), AC.sampleRate);
+    build(ctx);
+    const viaEvent = new Promise(res => { ctx.oncomplete = e => res(e.renderedBuffer); });
+    const p = ctx.startRendering();
+    return (p && p.then) ? p : viaEvent;
+  }catch(e){ return Promise.resolve(null); }
+}
+function buildLaser(ctx, v){   // same graph as the live SFX.laser
+  const t=0.005, dur=0.26, N=96, out=ctx.createGain(); out.connect(ctx.destination);
+  const inp=ctx.createGain(); inp.connect(out);
+  const dl=ctx.createDelay(0.2); dl.delayTime.value=0.031*v;
+  const fb=ctx.createGain(); fb.gain.setValueAtTime(0.42,t); fb.gain.setValueAtTime(0.42,t+0.45); fb.gain.linearRampToValueAtTime(0,t+0.7);
+  const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2300; bp.Q.value=0.8;
+  const wet=ctx.createGain(); wet.gain.value=0.5;
+  inp.connect(dl); dl.connect(bp); bp.connect(fb); fb.connect(dl); bp.connect(wet); wet.connect(out);
+  for(const [ratio,peak,k] of [[1,0.11,38],[2.03,0.045,47],[3.17,0.022,58]]){
+    const fc=new Float32Array(N), mc=new Float32Array(N), ic=new Float32Array(N);
+    for(let i=0;i<N;i++){ const q=i/(N-1), tt=q*dur; fc[i]=(150 + 3300/(1+tt*k))*v*ratio; mc[i]=fc[i]*1.414; ic[i]=fc[i]*1.5*(1-q)*(1-q); }
+    const o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueCurveAtTime(fc,t,dur);
+    const mod=ctx.createOscillator(); mod.type='sine'; mod.frequency.setValueCurveAtTime(mc,t,dur);
+    const mg=ctx.createGain(); mg.gain.setValueCurveAtTime(ic,t,dur); mod.connect(mg); mg.connect(o.frequency);
+    const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+0.003); g.gain.setTargetAtTime(0.0001,t+0.02,dur/4.5);
+    o.connect(g); g.connect(inp); o.start(t); mod.start(t); o.stop(t+dur+0.01); mod.stop(t+dur+0.01);
+  }
+  const s=ctx.createBufferSource(); s.buffer=noiseBuf; const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.Q.value=0.7;
+  hp.frequency.setValueAtTime(5000,t); hp.frequency.exponentialRampToValueAtTime(3000,t+0.025);
+  const ng=ctx.createGain(); ng.gain.setValueAtTime(0.0001,t); ng.gain.exponentialRampToValueAtTime(0.06,t+0.001); ng.gain.exponentialRampToValueAtTime(0.0001,t+0.025);
+  s.connect(hp); hp.connect(ng); ng.connect(inp); s.start(t); s.stop(t+0.05);
+}
+function buildImpact(ctx){   // same graph as the live SFX.impact
+  const t=0.002, s=ctx.createBufferSource(); s.buffer=noiseBuf;
+  const f=ctx.createBiquadFilter(); f.type='bandpass'; f.Q.value=2.2; f.frequency.setValueAtTime(2600,t); f.frequency.exponentialRampToValueAtTime(900,t+0.08);
+  const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.07,t+0.001); g.gain.exponentialRampToValueAtTime(0.0001,t+0.08);
+  s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(t); s.stop(t+0.1);
+  const o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(300,t); o.frequency.exponentialRampToValueAtTime(110,t+0.09);
+  const og=ctx.createGain(); og.gain.setValueAtTime(0.0001,t); og.gain.exponentialRampToValueAtTime(0.04,t+0.002); og.gain.exponentialRampToValueAtTime(0.0001,t+0.09);
+  o.connect(og); og.connect(ctx.destination); o.start(t); o.stop(t+0.12);
+}
+// "Пиу": classic arcade zap — a square wave diving fast in pitch, softened by a low-pass, with a sine body
+function buildPew(ctx, v){
+  const t=0.003, lpf=ctx.createBiquadFilter(); lpf.type='lowpass'; lpf.frequency.value=3600; lpf.connect(ctx.destination);
+  const o=ctx.createOscillator(); o.type='square'; o.frequency.setValueAtTime(1900*v,t); o.frequency.exponentialRampToValueAtTime(260*v,t+0.13);
+  const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.05,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.15);
+  o.connect(g); g.connect(lpf); o.start(t); o.stop(t+0.17);
+  const s=ctx.createOscillator(); s.type='sine'; s.frequency.setValueAtTime(950*v,t); s.frequency.exponentialRampToValueAtTime(130*v,t+0.13);
+  const sg=ctx.createGain(); sg.gain.setValueAtTime(0.0001,t); sg.gain.exponentialRampToValueAtTime(0.07,t+0.002); sg.gain.exponentialRampToValueAtTime(0.0001,t+0.15);
+  s.connect(sg); sg.connect(ctx.destination); s.start(t); s.stop(t+0.17);
+}
+// "Плазма": a soft, round "вумп" — FM sine sliding down plus a muffled air puff
+function buildPlasma(ctx, v){
+  const t=0.003, lpf=ctx.createBiquadFilter(); lpf.type='lowpass'; lpf.frequency.value=2400; lpf.connect(ctx.destination);
+  const o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(720*v,t); o.frequency.exponentialRampToValueAtTime(170*v,t+0.2);
+  const m=ctx.createOscillator(); m.frequency.setValueAtTime(360*v,t); m.frequency.exponentialRampToValueAtTime(85*v,t+0.2);
+  const mg=ctx.createGain(); mg.gain.setValueAtTime(500,t); mg.gain.exponentialRampToValueAtTime(10,t+0.2); m.connect(mg); mg.connect(o.frequency);
+  const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.1,t+0.006); g.gain.exponentialRampToValueAtTime(0.0001,t+0.24);
+  o.connect(g); g.connect(lpf); o.start(t); m.start(t); o.stop(t+0.26); m.stop(t+0.26);
+  const s=ctx.createBufferSource(); s.buffer=noiseBuf; const bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1;
+  bp.frequency.setValueAtTime(1200,t); bp.frequency.exponentialRampToValueAtTime(400,t+0.12);
+  const ng=ctx.createGain(); ng.gain.setValueAtTime(0.0001,t); ng.gain.exponentialRampToValueAtTime(0.04,t+0.004); ng.gain.exponentialRampToValueAtTime(0.0001,t+0.13);
+  s.connect(bp); bp.connect(ng); ng.connect(lpf); s.start(t); s.stop(t+0.15);
+}
+const SHOT_STYLES = { blaster:{build:buildLaser, len:0.75}, pew:{build:buildPew, len:0.2}, plasma:{build:buildPlasma, len:0.3} };
+let shotStyle = (()=>{ try{ return localStorage.getItem('bukvoboy.shot') || 'blaster'; }catch(e){ return 'blaster'; } })();
+function prerenderShots(){
+  for(const [name, st] of Object.entries(SHOT_STYLES)){
+    SHOTBUF.shots[name] = [];
+    for(const v of [0.95, 1.0, 1.05]) renderOffline(st.len, ctx => st.build(ctx, v)).then(b => { if(b) SHOTBUF.shots[name].push(b); });
+  }
+  renderOffline(0.15, buildImpact).then(b => { if(b) SHOTBUF.impact = b; });
+}
+// trans=true routes a sound around the in-game effects bus, so it still plays while that bus is ducked
+function bus(pan=0, wet=0.3, trans=false){
+  const g = AC.createGain(); let n = g;
+  if(!LOW && AC.createStereoPanner){ const p=AC.createStereoPanner(); p.pan.value=clamp(pan,-0.85,0.85); g.connect(p); n=p; }
+  n.connect(trans ? transOut : sfxOut);
+  if(wet>0){ const s=AC.createGain(); s.gain.value=wet; n.connect(s); s.connect(trans ? transRev : sfxRev); }
+  return g;
+}
+let transOut=null, transRev=null, ducked=false;
+function applySfxGain(tau){
+  if(!AC || !sfxOut) return; const t=AC.currentTime, v = (sfxOn && !ducked) ? 1 : 0;
+  sfxOut.gain.cancelScheduledValues(t); sfxRev.gain.cancelScheduledValues(t);
+  sfxOut.gain.setTargetAtTime(v,t,tau); sfxRev.gain.setTargetAtTime(v,t,tau);
+}
+// level transition: fade out game sounds so only the transition sounds are heard
+function duckSfx(on){ ducked = on; applySfxGain(on ? 0.12 : 0.25); }   // music keeps its volume
+function lp(dest,f){ const fl=AC.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=f; fl.connect(dest); return fl; }
+function osc(type,f0,f1,t,dur,dest,peak,att=0.004){
+  const o=AC.createOscillator(), g=AC.createGain(); o.type=type;
+  o.frequency.setValueAtTime(f0,t); if(f1 && f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+att); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t+dur+0.05); return o;
+}
+function noise(t,dur,dest,peak,ftype,f0,f1,q=1,att=0.003,buf){
+  const s=AC.createBufferSource(); s.buffer=buf||noiseBuf; s.loop=true;
+  const f=AC.createBiquadFilter(); f.type=ftype; f.Q.value=q;
+  f.frequency.setValueAtTime(f0,t); if(f1 && f1!==f0) f.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+att); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  s.connect(f); f.connect(g); g.connect(dest); s.start(t, Math.random()*1.5); s.stop(t+dur+0.05);
+}
+const panOf = x => (x/W)*2-1;
+const ok = () => AC && sfxOn;
+const SFX = {
+  // Blaster: imitates the classic struck-steel-cable recipe. A hyperbolic "dispersion" sweep
+  // (high frequencies arrive first), inharmonic partials with FM for a metallic edge,
+  // and a short feedback delay acting like a ringing spring.
+  laser(x){ if(!ok()) return;
+    // fast path: the same blaster, pre-rendered once into buffers (see prerenderShots) — one cheap node per shot
+    const bufs = SHOTBUF.shots[shotStyle];
+    if(bufs && bufs.length){ playShot(pick(bufs), x, rnd(0.97,1.03), 0.9, 0.22); return; }
+    if(shotStyle!=='blaster') return;   // other styles exist only as rendered buffers (ready a few ms after audio starts)
+    const t=AC.currentTime, v=rnd(0.94,1.07), dur=0.26, N=96;
+    const out=bus(panOf(x)*0.5,0.22);
+    const inp=AC.createGain(); inp.connect(out);
+    const dl=AC.createDelay(0.2); dl.delayTime.value=0.031*v;
+    const fb=AC.createGain(); fb.gain.setValueAtTime(0.42,t); fb.gain.setValueAtTime(0.42,t+0.45); fb.gain.linearRampToValueAtTime(0,t+0.7);
+    const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2300; bp.Q.value=0.8;
+    const wet=AC.createGain(); wet.gain.value=0.5;
+    inp.connect(dl); dl.connect(bp); bp.connect(fb); fb.connect(dl); bp.connect(wet); wet.connect(out);
+    for(const [ratio,peak,k] of [[1,0.11,38],[2.03,0.045,47],[3.17,0.022,58]]){
+      const fc=new Float32Array(N), mc=new Float32Array(N), ic=new Float32Array(N);
+      for(let i=0;i<N;i++){ const q=i/(N-1), tt=q*dur; fc[i]=(150 + 3300/(1+tt*k))*v*ratio; mc[i]=fc[i]*1.414; ic[i]=fc[i]*1.5*(1-q)*(1-q); }
+      const o=AC.createOscillator(); o.type='sine'; o.frequency.setValueCurveAtTime(fc,t,dur);
+      const mod=AC.createOscillator(); mod.type='sine'; mod.frequency.setValueCurveAtTime(mc,t,dur);
+      const mg=AC.createGain(); mg.gain.setValueCurveAtTime(ic,t,dur); mod.connect(mg); mg.connect(o.frequency);
+      const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+0.003); g.gain.setTargetAtTime(0.0001,t+0.02,dur/4.5);
+      o.connect(g); g.connect(inp); o.start(t); mod.start(t); o.stop(t+dur+0.01); mod.stop(t+dur+0.01);
+    }
+    noise(t,0.025,inp,0.06,'highpass',5000,3000,0.7,0.001);
+    setTimeout(()=>{ try{ fb.disconnect(); dl.disconnect(); bp.disconnect(); }catch(e){} }, 1200); },
+  impact(x){ if(!ok()) return;
+    if(SHOTBUF.impact){ playShot(SHOTBUF.impact, x, rnd(0.92,1.08), 1, 0.15, 0.02); return; }
+    const t=AC.currentTime+0.02, b=bus(panOf(x)*0.6,0.15);
+    noise(t,0.08,b,0.07,'bandpass',2600,900,2.2,0.001); osc('sine',300,110,t,0.09,b,0.04,0.002); },
+  // explosions play pre-rendered rumble samples (see genBoom); pitch/rate varies per blast
+  explode(x,size=1){ if(!ok()||!BOOMS) return;
+    const buf = size<0.9 ? BOOMS.small : (size<2 ? BOOMS.med : BOOMS.big);
+    const rate = rnd(0.86,1.06) * (size<0.7 ? 1.15 : 1);
+    playBuf(buf, x, 0.5*Math.min(1.5,size)+0.3, rate, 0.15+Math.min(size,2)*0.07); },
+  bigBoom(x){ if(!ok()||!BOOMS) return;
+    playBuf(BOOMS.big, x, 1.0, rnd(0.88,0.98), 0.28);
+    playBuf(BOOMS.med, x, 0.5, rnd(1.0,1.1), 0.2, 0.05); },
+  pop(x){ if(!ok()||!BOOMS) return; playBuf(BOOMS.small, x, 0.32, rnd(1.45,1.75), 0.25); },
+  // jump: a ringing "charge" — a rising tone whose pulsing speeds up — ending in a soft "вжух" into hyperspace
+  warpWhoosh(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.25,true), dur=1.25;
+    const o=AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(260,t); o.frequency.exponentialRampToValueAtTime(1700,t+dur);
+    const o2=AC.createOscillator(); o2.type='triangle'; o2.frequency.setValueAtTime(390,t); o2.frequency.exponentialRampToValueAtTime(2550,t+dur);
+    const trem=AC.createGain(); trem.gain.value=0.5;
+    const lfo=AC.createOscillator(); lfo.frequency.setValueAtTime(4,t); lfo.frequency.exponentialRampToValueAtTime(28,t+dur);
+    const lg=AC.createGain(); lg.gain.value=0.5; lfo.connect(lg); lg.connect(trem.gain);
+    const env=AC.createGain(); env.gain.setValueAtTime(0.0001,t); env.gain.exponentialRampToValueAtTime(0.09,t+dur*0.9); env.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.05);
+    const o2g=AC.createGain(); o2g.gain.value=0.35; o.connect(trem); o2.connect(o2g); o2g.connect(trem); trem.connect(env); env.connect(b);
+    for(const n of [o,o2,lfo]){ n.start(t); n.stop(t+dur+0.1); }
+    noise(t,dur,b,0.05,'highpass',800,6000,0.7,dur*0.8);                // rising air
+    noise(t+dur-0.05,0.4,b,0.16,'bandpass',6000,350,1.2,0.03); },        // the "вжух"
+  // exit from hyperspace: a bright metallic "дзынь" (inharmonic, so it sits over any music key) and a soft low swell
+  warpDrop(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.35,true);
+    for(const [r,a] of [[1,0.06],[2.76,0.035],[5.4,0.02],[8.93,0.01]]) osc('sine',880*r,880*r*0.995,t,1.0/Math.sqrt(r),b,a,0.004);
+    osc('sine',70,42,t,0.5,b,0.22,0.03);
+    noise(t,0.3,b,0.05,'highpass',4000,8000,0.7,0.01); },
+  // cinematic low brass hit for the wave title
+  braam(boss){ if(!ok()) return; const t=AC.currentTime+0.2, b=bus(0,0.18,true);
+    const sh=AC.createWaveShaper(); sh.curve=DIST;
+    const pre=AC.createGain(); pre.gain.value=0.35; pre.connect(sh);   // gentler drive: clearer, less mush
+    const f=AC.createBiquadFilter(); f.type='lowpass'; f.Q.value=2;
+    f.frequency.setValueAtTime(300,t); f.frequency.exponentialRampToValueAtTime(boss?1700:2600,t+0.2); f.frequency.exponentialRampToValueAtTime(320,t+2.8);
+    const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(boss?0.2:0.16,t+0.05); g.gain.setTargetAtTime(0.0001,t+0.7,0.8);
+    sh.connect(f); f.connect(g); g.connect(b);
+    const root = boss ? 36.7 : 49;
+    for(const [m,det] of [[1,0],[1,6],[1.5,-4],[2,3]]){ const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=root*m; o.detune.value=det; o.connect(pre); o.start(t); o.stop(t+3.6); }
+    osc('sine',root/2,root/2,t,3.2,b,0.26,0.05); },
+  fwoom(x){ if(!ok()) return; const t=AC.currentTime; noise(t,0.3,bus(panOf(x)*0.5,0.4),0.03,'bandpass',3000,250,2,0.01); },
+  // weapon-jam buzzer: two short descending "bzzt" pulses, clearly different from a shot
+  miss(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.12), f=lp(b,2200);
+    osc('sawtooth',330,240,t,0.09,f,0.16,0.002);
+    osc('square',332,242,t,0.09,f,0.08,0.002);
+    osc('sawtooth',230,150,t+0.1,0.14,f,0.16,0.002);
+    osc('square',232,152,t+0.1,0.14,f,0.08,0.002);
+    noise(t,0.05,b,0.12,'bandpass',900,500,1.5,0.001); },
+  lock(x){ if(!ok()) return; const t=AC.currentTime; osc('sine',1800,2300,t,0.05,bus(panOf(x)*0.4,0.1),0.018,0.002); },
+  charge(x){ if(!ok()) return; const t=AC.currentTime, b=bus(panOf(x)*0.5,0.35); osc('sine',240,1500,t,0.7,b,0.03,0.4); osc('triangle',120,750,t,0.7,lp(b,1500),0.02,0.4); },
+  // gunner volleys: three distinct voices (each gunner keeps one; the boss alternates)
+  fan(x,n,kind=0){ if(!ok()) return; const t=AC.currentTime, b=bus(panOf(x)*0.5,0.4);
+    if(kind===1){
+      // "дзинь-дзинь": bright metallic chirps — triangle with an inharmonic FM shimmer, falling fast
+      for(let i=0;i<n;i++){ const tt=t+i*0.022;
+        const o=AC.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(1500,tt); o.frequency.exponentialRampToValueAtTime(420,tt+0.14);
+        const m=AC.createOscillator(); m.frequency.setValueAtTime(1500*1.41,tt); m.frequency.exponentialRampToValueAtTime(420*1.41,tt+0.14);
+        const mg=AC.createGain(); mg.gain.setValueAtTime(600,tt); mg.gain.exponentialRampToValueAtTime(20,tt+0.14); m.connect(mg); mg.connect(o.frequency);
+        const g=AC.createGain(); g.gain.setValueAtTime(0.0001,tt); g.gain.exponentialRampToValueAtTime(0.035,tt+0.002); g.gain.exponentialRampToValueAtTime(0.0001,tt+0.15);
+        o.connect(g); g.connect(b); o.start(tt); m.start(tt); o.stop(tt+0.17); m.stop(tt+0.17); }
+      noise(t,0.12,b,0.05,'highpass',5000,8000,0.7,0.001);
+    } else if(kind===2){
+      // "плевок плазмой": deep wet bloops with a short buzzy edge
+      for(let i=0;i<n;i++){ const tt=t+i*0.034;
+        osc('sine',240,70,tt,0.22,b,0.09,0.003);
+        osc('square',900,450,tt,0.05,lp(b,1600),0.025,0.002); }
+      noise(t,0.3,b,0.09,'lowpass',2400,200,0.8,0.004);
+    } else {
+      // "пиу-пиу" (the original): a burst of falling sines
+      for(let i=0;i<n;i++){ osc('sine',560,150,t+i*0.025,0.2,b,0.045,0.002); }
+      noise(t,0.25,b,0.07,'bandpass',1300,500,1,0.002);
+    } },
+  // carrier spitting out a word: a rising, bubbly "блоп" — same family as the letter fan, but going up instead of down
+  launch(x){ if(!ok()) return; const t=AC.currentTime, b=bus(panOf(x)*0.5,0.25);
+    osc('sine',190,560,t,0.08,b,0.09,0.003);
+    osc('sine',560,300,t+0.07,0.12,b,0.07,0.003);
+    osc('triangle',380,1100,t,0.07,b,0.025,0.003);
+    noise(t,0.06,b,0.03,'bandpass',2200,900,2,0.002); },
+  emp(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.9);
+    osc('sine',180,2200,t,0.3,b,0.05,0.25); const t2=t+0.28;
+    osc('sine',62,22,t2,1.9,b,0.75,0.008); noise(t2,2.3,b,0.5,'lowpass',1500,35,0.6,0.008,brownBuf);
+    noise(t2,0.9,b,0.08,'highpass',3000,7000,0.5,0.004);
+    if(BOOMS) playBuf(BOOMS.big, W/2, 0.6, 0.6, 0.8, 0.28); },
+  alarm(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.08), f=lp(b,3200);
+    osc('square',780,780,t,0.12,f,0.1,0.004); osc('sine',1560,1560,t,0.1,b,0.03,0.004);
+    osc('square',585,585,t+0.14,0.12,f,0.1,0.004); osc('sine',1170,1170,t+0.14,0.1,b,0.03,0.004); },
+  clear(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.15,true);
+    for(const [f,dt,len,pk] of [[660,0,0.7,0.12],[990,0.14,0.9,0.11],[1320,0.28,1.1,0.09]]){
+      osc('sine',f,f,t+dt,len,b,pk,0.015); osc('triangle',f*2,f*2,t+dt,len*0.6,b,pk*0.25,0.015); } },
+  ping(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.85); osc('sine',1250,1240,t,1.4,b,0.05,0.003); osc('sine',2500,2480,t,0.5,b,0.012,0.003); },
+  bossHorn(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.8), f=lp(b,300);
+    osc('sawtooth',55,52,t,2.6,f,0.09,0.9); osc('sawtooth',55.7,52.6,t,2.6,f,0.09,0.9); osc('sine',27.5,26,t,2.6,b,0.18,0.9); },
+  // shield up: a rising energy swell with a glassy shimmer
+  shieldOn(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.45);
+    osc('sine',140,420,t,0.6,b,0.12,0.08);
+    osc('triangle',840,1680,t,0.5,b,0.03,0.05);
+    noise(t,0.5,b,0.05,'bandpass',1200,4800,2,0.15); },
+  // shield down: the swell drains away
+  shieldOff(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.35);
+    osc('sine',420,130,t,0.45,b,0.08,0.02);
+    noise(t,0.35,b,0.03,'bandpass',3000,600,2,0.02); },
+  // something hit the shield: a bright energy дзынь
+  shieldHit(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.4);
+    osc('sine',1320,990,t,0.25,b,0.06,0.003); osc('triangle',2640,1980,t,0.18,b,0.02,0.003); },
+  // hull hit (a life lost): heavy metallic thud plus a short warning tone
+  hull(){ if(!ok()) return; const t=AC.currentTime, b=bus(0,0.3);
+    noise(t,0.35,b,0.3,'lowpass',1600,120,0.8,0.003);
+    osc('sine',110,45,t,0.4,b,0.4,0.004);
+    osc('square',440,330,t+0.05,0.25,lp(b,1800),0.05,0.01); },
+  death(){ if(!ok()||!BOOMS) return;
+    playBuf(BOOMS.big, ship.x, 1.1, 0.72, 0.7); playBuf(BOOMS.big, ship.x, 0.7, 0.9, 0.5, 0.25); playBuf(BOOMS.med, ship.x, 0.6, 1.0, 0.4, 0.5); }
+};
+// ---------- background music: switchable tracks, crossfaded ----------
+let ambFx = null, curTrack = null;
+let trackName = (()=>{ try{ return localStorage.getItem('bukvoboy.track') || 'drone'; }catch(e){ return 'drone'; } })();
+let musicLP = null;
+// jump: the music sinks under a closing filter; exit: it opens back up
+function musicSweep(down){
+  if(!AC || !musicLP) return; const t=AC.currentTime;
+  musicLP.frequency.cancelScheduledValues(t); musicLP.Q.cancelScheduledValues(t);
+  musicLP.frequency.setTargetAtTime(down ? 380 : 18000, t, down ? 0.35 : 0.45);
+  musicLP.Q.setTargetAtTime(down ? 5 : 0.7, t, 0.3);
+}
+function startAmbient(){
+  ambGain = AC.createGain(); ambGain.gain.value = 0.0001;
+  // music runs through a low-pass that the hyperspace jump closes and reopens (volume never changes)
+  musicLP = AC.createBiquadFilter(); musicLP.type='lowpass'; musicLP.frequency.value=18000; musicLP.Q.value=0.7;
+  ambGain.connect(musicLP); musicLP.connect(master);
+  const send = AC.createGain(); send.gain.value = 0.28; ambGain.connect(send); send.connect(rev);
+  ambFx = AC.createGain(); ambFx.gain.value = 0.0001; ambFx.connect(rev);   // extra reverb for music, gated like ambGain
+  playTrack(trackName);
+}
+function playTrack(name){
+  if(!TRACKS[name]) name = 'drone';
+  trackName = name;
+  if(!AC || !ambGain) return;
+  const t = AC.currentTime;
+  if(curTrack){
+    const old = curTrack;
+    for(const g of [old.out, old.fx]){ g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001,t,0.5); }
+    setTimeout(()=>{ old.stop(); try{ old.out.disconnect(); old.fx.disconnect(); }catch(e){} }, 3000);
+  }
+  const out = AC.createGain(), fx = AC.createGain();
+  out.gain.value = fx.gain.value = 0.0001; out.connect(ambGain); fx.connect(ambFx);
+  out.gain.setTargetAtTime(1,t+0.05,0.8); fx.gain.setTargetAtTime(1,t+0.05,0.8);
+  const nodes = [], timers = [], keep = n => (nodes.push(n), n);
+  TRACKS[name](out, keep, timers, fx);
+  curTrack = {out, fx, stop(){ for(const n of nodes){ try{ n.stop(); }catch(e){} } for(const id of timers) clearInterval(id); }};
+}
+function setAmbient(v){
+  ambLevel = v; if(!AC||!ambGain) return; const t=AC.currentTime;
+  const target = musicOn ? Math.max(0.0001, v) : 0.0001, tau = musicOn?0.7:0.15;
+  for(const g of [ambGain, ambFx]){ if(!g) continue; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(target, t, tau); }
+}
+// ---------- chiptune helpers (8/16-bit style voices) ----------
+const PWAVES = {};
+function pulseWave(duty){   // band-limited pulse wave with the given duty cycle
+  if(PWAVES[duty]) return PWAVES[duty];
+  const N=40, re=new Float32Array(N), im=new Float32Array(N);
+  for(let n=1;n<N;n++) re[n] = Math.sin(n*Math.PI*duty)/n;
+  return (PWAVES[duty] = AC.createPeriodicWave(re, im));
+}
+// one note: wave is an oscillator type or a PeriodicWave; o.arp = tracker arpeggio, o.from = slide start, o.vib = vibrato Hz
+function chipVoice(dest, wave, f, t, len, peak, o={}){
+  const osc=AC.createOscillator();
+  if(typeof wave==='string') osc.type=wave; else osc.setPeriodicWave(wave);
+  if(o.from && o.from!==f){ osc.frequency.setValueAtTime(o.from,t); osc.frequency.exponentialRampToValueAtTime(f,t+(o.slide||0.05)); }
+  else osc.frequency.setValueAtTime(f,t);
+  if(o.arp){ let k=0; for(let tt=t; tt<t+len; tt+=o.arpRate) osc.frequency.setValueAtTime(o.arp[k++%o.arp.length], tt); }
+  if(o.vib){ const v=AC.createOscillator(); v.frequency.value=o.vib; const vg=AC.createGain();
+    vg.gain.setValueAtTime(0,t); vg.gain.linearRampToValueAtTime(f*(o.vibDepth||0.01), t+Math.min(len,0.25));
+    v.connect(vg); vg.connect(osc.frequency); v.start(t); v.stop(t+len+0.05); }
+  const g=AC.createGain(), sus=o.sus===undefined?0.75:o.sus;
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(peak,t+0.003);
+  g.gain.linearRampToValueAtTime(peak*sus, t+Math.min(len*0.5,0.06)); g.gain.linearRampToValueAtTime(0.0001,t+len);
+  osc.connect(g); for(const d of [].concat(dest)) g.connect(d);
+  osc.start(t); osc.stop(t+len+0.03);
+}
+function chipEcho(dest, time, feedback){
+  const dl=AC.createDelay(1); dl.delayTime.value=time;
+  const fb=AC.createGain(); fb.gain.value=feedback; const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.frequency.value=2800;
+  dl.connect(lf); lf.connect(fb); fb.connect(dl); const w=AC.createGain(); w.gain.value=0.5; lf.connect(w); w.connect(dest);
+  return dl;
+}
+function chipKick(dest,t,a=1){
+  const o=AC.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(170,t); o.frequency.exponentialRampToValueAtTime(42,t+0.09);
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.32*a,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t+0.18);
+}
+function chipSnare(dest,t,a=1){
+  const s=AC.createBufferSource(); s.buffer=noiseBuf; const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=1200;
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.07*a,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.13);
+  s.connect(hp); hp.connect(g); g.connect(dest); s.start(t, Math.random()); s.stop(t+0.15);
+}
+function chipHat(dest,t,a=1){
+  const s=AC.createBufferSource(); s.buffer=noiseBuf; const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=8500;
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.018*a,t+0.001); g.gain.exponentialRampToValueAtTime(0.0001,t+0.035);
+  s.connect(hp); hp.connect(g); g.connect(dest); s.start(t, Math.random()); s.stop(t+0.05);
+}
+function chipStab(dest,f,t,len){   // short filtered saw chord hit
+  const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=f;
+  const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.frequency.setValueAtTime(2400,t); lf.frequency.exponentialRampToValueAtTime(500,t+len);
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.014,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  o.connect(lf); lf.connect(g); for(const d of [].concat(dest)) g.connect(d); o.start(t); o.stop(t+len+0.02);
+}
+// ---------- electronic drum & synth helpers (for the rhythmic tracks) ----------
+const toArr = d => [].concat(d);
+function synKick(dest,t,a=1){
+  const o=AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(44,t+0.11);
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.24*a,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+0.34);
+  o.connect(g); for(const d of toArr(dest)) g.connect(d); o.start(t); o.stop(t+0.36);
+}
+function synClap(dest,t,a=1){   // three quick noise bursts, like hand claps
+  for(let k=0;k<3;k++){ const tt=t+k*0.011;
+    const s=AC.createBufferSource(); s.buffer=noiseBuf; const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1500; bp.Q.value=1.2;
+    const g=AC.createGain(); g.gain.setValueAtTime(0.0001,tt); g.gain.linearRampToValueAtTime(0.05*a,tt+0.002); g.gain.exponentialRampToValueAtTime(0.0001,tt+(k===2?0.16:0.03));
+    s.connect(bp); bp.connect(g); for(const d of toArr(dest)) g.connect(d); s.start(tt,Math.random()); s.stop(tt+0.18); }
+}
+function synSnare(dest,t,a=1){
+  const s=AC.createBufferSource(); s.buffer=noiseBuf; const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=2000; bp.Q.value=0.7;
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.06*a,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.2);
+  s.connect(bp); bp.connect(g); for(const d of toArr(dest)) g.connect(d); s.start(t,Math.random()); s.stop(t+0.22);
+  const o=AC.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(200,t); o.frequency.exponentialRampToValueAtTime(130,t+0.08);
+  const og=AC.createGain(); og.gain.setValueAtTime(0.0001,t); og.gain.linearRampToValueAtTime(0.045*a,t+0.002); og.gain.exponentialRampToValueAtTime(0.0001,t+0.1);
+  o.connect(og); for(const d of toArr(dest)) og.connect(d); o.start(t); o.stop(t+0.12);
+}
+function synHat(dest,t,a=1,open=false){
+  const s=AC.createBufferSource(); s.buffer=noiseBuf; const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=8000;
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.016*a,t+0.001); g.gain.exponentialRampToValueAtTime(0.0001,t+(open?0.18:0.045));
+  s.connect(hp); hp.connect(g); for(const d of toArr(dest)) g.connect(d); s.start(t,Math.random()); s.stop(t+0.2);
+}
+function synBass(dest,f,t,len,peak=0.07,cut=900){
+  const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=f;
+  const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.Q.value=6; lf.frequency.setValueAtTime(cut,t); lf.frequency.exponentialRampToValueAtTime(140,t+len);
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(peak,t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+len);
+  o.connect(lf); lf.connect(g); for(const d of toArr(dest)) g.connect(d); o.start(t); o.stop(t+len+0.02);
+}
+function synLead(dest,f,t,len){
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.026,t+0.008); g.gain.setTargetAtTime(0.018,t+0.02,0.1); g.gain.setTargetAtTime(0.0001,t+len,0.05);
+  const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.Q.value=2; lf.frequency.setValueAtTime(1400,t); lf.frequency.exponentialRampToValueAtTime(3000,t+0.05); lf.frequency.exponentialRampToValueAtTime(1600,t+len);
+  for(const det of [-6,6]){ const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=f; o.detune.value=det; o.connect(lf); o.start(t); o.stop(t+len+0.4); }
+  lf.connect(g); for(const d of toArr(dest)) g.connect(d);
+}
+// noise sweep up into the next section of a track
+function riser(dest, t, len){   // noise sweep up into the next section
+  const s=AC.createBufferSource(); s.buffer=noiseBuf; s.loop=true; const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=3;
+  bp.frequency.setValueAtTime(400,t); bp.frequency.exponentialRampToValueAtTime(7000,t+len);
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.04,t+len*0.95); g.gain.linearRampToValueAtTime(0.0001,t+len);
+  s.connect(bp); bp.connect(g); g.connect(dest); s.start(t); s.stop(t+len+0.05);
+}
+const TRACKS = {
+  // "Гул": the original cabin rumble, reactor hum and slow pad
+  drone(out, keep){
+    const s=keep(AC.createBufferSource()); s.buffer=brownBuf; s.loop=true;
+    const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=240;
+    const g=AC.createGain(); g.gain.value=0.3; s.connect(f); f.connect(g); g.connect(out); s.start();
+    for(const [fr,v] of [[41,0.055],[41.4,0.05],[82.3,0.02],[123.6,0.008]]){ const o=keep(AC.createOscillator()); o.type='sine'; o.frequency.value=fr; const og=AC.createGain(); og.gain.value=v; o.connect(og); og.connect(out); o.start(); }
+    const pf=AC.createBiquadFilter(); pf.type='lowpass'; pf.frequency.value=480; pf.Q.value=2.5;
+    const lfo=keep(AC.createOscillator()); lfo.frequency.value=0.045; const lg=AC.createGain(); lg.gain.value=260; lfo.connect(lg); lg.connect(pf.frequency); lfo.start();
+    const pg=AC.createGain(); pg.gain.value=0.014; pf.connect(pg); pg.connect(out);
+    for(const fr of [110,164.8,220.6,246.9]){ const o=keep(AC.createOscillator()); o.type='sawtooth'; o.frequency.value=fr; o.detune.value=rnd(-9,9); o.connect(pf); o.start(); }
+  },
+  // "Погоня": 112 BPM synthwave chase in 8 four-bar sections:
+  // intro · groove · lead · lead · arp · lead+arp · breakdown · build-up (snare roll)
+  chase(out, keep, timers, fx){
+    const s16 = 60/112/4;
+    const prog=[[55,[220,261.6,329.6]],[43.65,[174.6,220,261.6]],[65.4,[196,261.6,329.6]],[49,[196,246.9,293.7]]]; // Am F C G
+    const LEAD=[[0,659.3,3],[3,587.3,1],[4,523.3,2],[6,587.3,2],[8,659.3,4],[12,880,4],
+                [16,784,3],[19,698.5,1],[20,659.3,2],[22,698.5,2],[24,523.3,6],[30,587.3,2],
+                [32,659.3,3],[35,587.3,1],[36,523.3,2],[38,493.9,2],[40,523.3,4],[44,784,4],
+                [48,698.5,2],[50,659.3,2],[52,587.3,4],[56,493.9,4],[60,587.3,4]];
+    const BASS=[0,3,6,8,10,11,14];   // syncopated sixteenths
+    // dotted-eighth echo for lead and arpeggio
+    const dl=AC.createDelay(1); dl.delayTime.value=s16*3;
+    const fb=AC.createGain(); fb.gain.value=0.33; const dlf=AC.createBiquadFilter(); dlf.type='lowpass'; dlf.frequency.value=2600;
+    dl.connect(dlf); dlf.connect(fb); fb.connect(dl); const dw=AC.createGain(); dw.gain.value=0.6; dlf.connect(dw); dw.connect(out);
+    // pad that pumps on every kick
+    const pf=AC.createBiquadFilter(); pf.type='lowpass'; pf.frequency.value=1300; pf.Q.value=0.7;
+    const pump=AC.createGain(); pump.gain.value=1; const pg=AC.createGain(); pg.gain.value=0.013;
+    pf.connect(pump); pump.connect(pg); pg.connect(out); pg.connect(fx);
+    const padO=[];
+    for(let i=0;i<3;i++) for(const det of [-9,9]){ const o=keep(AC.createOscillator()); o.type='sawtooth'; o.frequency.value=prog[0][1][i]; o.detune.value=det; o.connect(pf); o.start(); padO.push([o,i]); }
+    const lead=(f,t,len)=>{
+      const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.03,t+0.01); g.gain.setTargetAtTime(0.022,t+0.02,0.1); g.gain.setTargetAtTime(0.0001,t+len,0.05);
+      const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.Q.value=3; lf.frequency.setValueAtTime(1200,t); lf.frequency.exponentialRampToValueAtTime(3400,t+0.06); lf.frequency.exponentialRampToValueAtTime(1800,t+len);
+      const vib=AC.createOscillator(); vib.frequency.value=5.5; const vg=AC.createGain(); vg.gain.setValueAtTime(0,t); vg.gain.linearRampToValueAtTime(f*0.006,t+0.25); vib.connect(vg);
+      for(const [type,det] of [['sawtooth',-7],['sawtooth',7],['square',0]]){ const o=AC.createOscillator(); o.type=type; o.frequency.value=f; o.detune.value=det; vg.connect(o.frequency); o.connect(lf); o.start(t); o.stop(t+len+0.4); }
+      vib.start(t); vib.stop(t+len+0.4); lf.connect(g); g.connect(out); g.connect(dl); g.connect(fx);
+    };
+    const kick=t=>{
+      const o=AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(130,t); o.frequency.exponentialRampToValueAtTime(45,t+0.12);
+      const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.2,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+0.32);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t+0.35);
+      pump.gain.setValueAtTime(0.35,t); pump.gain.linearRampToValueAtTime(1,t+0.22);
+    };
+    const snare=(t,a=1)=>{
+      const src=AC.createBufferSource(); src.buffer=noiseBuf; const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1900; bp.Q.value=0.8;
+      const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.06*a,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
+      src.connect(bp); bp.connect(g); g.connect(out); g.connect(fx); src.start(t,Math.random()); src.stop(t+0.2);
+      const o=AC.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(220,t); o.frequency.exponentialRampToValueAtTime(140,t+0.08);
+      const og=AC.createGain(); og.gain.setValueAtTime(0.0001,t); og.gain.exponentialRampToValueAtTime(0.04*a,t+0.002); og.gain.exponentialRampToValueAtTime(0.0001,t+0.1);
+      o.connect(og); og.connect(out); o.start(t); o.stop(t+0.12);
+    };
+    const hat=(t,a,open)=>{
+      const src=AC.createBufferSource(); src.buffer=noiseBuf; const hp=AC.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=7800;
+      const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.016*a,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+(open?0.22:0.05));
+      src.connect(hp); hp.connect(g); g.connect(out); src.start(t,Math.random()); src.stop(t+0.25);
+    };
+    let step=0, next=AC.currentTime+0.2;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.2) next=now+0.05;
+      while(next<now+LOOK){
+        const t=next, sec=Math.floor(step/64)%8, s64=step%64, bar=Math.floor(s64/16), s=step%16, root=prog[bar][0], chord=prog[bar][1];
+        const drums = sec!==0 && sec!==6, hats = sec>=1 && sec!==6, leadOn = sec===2||sec===3||sec===5, arpOn = sec>=4 && sec<=6;
+        if(s===0) for(const [o,i] of padO) o.frequency.setTargetAtTime(chord[i], t, 0.04);
+        if(s%4===0) pf.frequency.setTargetAtTime(sec===6 ? 500 + s64*30 : 1300, t, 0.3);   // breakdown: filter slowly opens
+        if(sec!==6 && BASS.includes(s)){
+          const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=root*2*(s===10||s===14?2:1);
+          const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.Q.value=7; lf.frequency.setValueAtTime(1100,t); lf.frequency.exponentialRampToValueAtTime(150,t+s16*1.6);
+          const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.075,t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+s16*1.7);
+          o.connect(lf); lf.connect(g); g.connect(out); o.start(t); o.stop(t+s16*2);
+        }
+        if(sec!==6 && s%4===0) kick(t);
+        if(drums && (s===4||s===12)) snare(t);
+        if(sec===7 && bar===3 && s>=8) snare(t, 0.4+(s-8)*0.08);   // build-up roll into the next loop
+        if(hats) hat(t, s%4===2?1:0.45, s===14 && bar===3);
+        if(leadOn) for(const [ls,f,len] of LEAD) if(ls===s64) lead(f, t, s16*len);
+        if(arpOn){
+          const up=[0,1,2,1], o=AC.createOscillator(); o.type='square'; o.frequency.value=chord[up[s%4]]*(s%8>=4?4:2);
+          const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.frequency.value=sec===6?1500:2400;
+          const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.011,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+s16*0.85);
+          o.connect(lf); lf.connect(g); g.connect(out); g.connect(dl); o.start(t); o.stop(t+s16);
+        }
+        step++; next+=s16;
+      }
+    }, 40));
+  },
+  // "Кейген": 138 BPM 8-bit chiptune in the spirit of old crack-intro music (original tune).
+  // Pulse-wave lead with echo, tracker-style fast chord arpeggios, bouncing 12.5% bass, chip drums.
+  keygen(out, keep, timers, fx){
+    const tone=AC.createBiquadFilter(); tone.type='lowpass'; tone.frequency.value=5200; tone.connect(out);   // takes the edge off raw squares
+    const P25=pulseWave(0.25), P12=pulseWave(0.125), s16=60/138/4;
+    const prog=[[82.4,[329.6,392,493.9]],[65.4,[261.6,329.6,392]],[98,[392,493.9,587.3]],[73.4,[293.7,370,440]]]; // Em C G D
+    const A=[[0,659.3,2],[2,784,2],[4,987.8,4],[8,880,2],[10,784,2],[12,740,2],[14,784,2],
+             [16,659.3,4],[20,523.3,2],[22,587.3,2],[24,659.3,6],[30,587.3,2],
+             [32,587.3,2],[34,659.3,2],[36,784,4],[40,740,2],[42,659.3,2],[44,587.3,4],
+             [48,740,4],[52,880,4],[56,740,2],[58,659.3,2],[60,587.3,4]];
+    const B=A.slice(0,18).concat([[48,740,2],[50,784,2],[52,880,2],[54,987.8,2],[56,1318.5,8]]);
+    const echo=chipEcho(tone, s16*3, 0.32);
+    let step=0, next=AC.currentTime+0.2;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.2) next=now+0.05;
+      while(next<now+LOOK){
+        const t=next, sec=Math.floor(step/64)%4, s64=step%64, bar=Math.floor(s64/16), s=step%16, root=prog[bar][0], chord=prog[bar][1];
+        // fast arpeggio chord (every 16th, cycling chord tones every 35 ms)
+        chipVoice(tone, 'square', chord[0]*(sec===3?2:1), t, s16*0.95, 0.012, {arp:chord.map(f=>f*(sec===3?2:1)), arpRate:0.035});
+        // bouncing octave bass
+        if(s%2===0) chipVoice(tone, P12, root*2*(s%4===2?2:1), t, s16*1.7, 0.05);
+        // drums
+        if(s%4===0 || s===10) chipKick(tone, t);
+        if(s===4 || s===12) chipSnare(tone, t);
+        if(sec===3 && bar===3 && s>=8 && s%2===0) chipSnare(tone, t, 0.6);
+        if(s%2===1) chipHat(tone, t, 0.7);
+        // lead
+        const mel = sec===1 ? A : (sec===2 ? B : null);
+        if(mel) for(const [ls,f,len] of mel) if(ls===s64) chipVoice([tone,echo,fx], P25, f, t, s16*len*0.95, 0.03, {vib:6, vibDepth:0.012});
+        step++; next+=s16;
+      }
+    }, 40));
+  },
+  // "Демо": 125 BPM 16-bit demoscene style (original tune): off-beat chord stabs, sliding triangle bass,
+  // vibrato square lead with echo, pulse arpeggios; intro · theme · theme up an octave · breakdown
+  demo(out, keep, timers, fx){
+    const tone=AC.createBiquadFilter(); tone.type='lowpass'; tone.frequency.value=6000; tone.connect(out);
+    const P25=pulseWave(0.25), s16=60/125/4;
+    const prog=[[73.4,[293.7,349.2,440]],[58.3,[233.1,293.7,349.2]],[87.3,[261.6,349.2,440]],[65.4,[261.6,329.6,392]]]; // Dm Bb F C
+    const MEL=[[0,880,6],[6,784,2],[8,698.5,4],[12,659.3,2],[14,698.5,2],
+               [16,587.3,8],[24,698.5,4],[28,784,4],
+               [32,880,4],[36,1046.5,4],[40,932.3,2],[42,880,2],[44,784,4],
+               [48,659.3,6],[54,698.5,2],[56,784,8]];
+    const echo=chipEcho(tone, s16*3, 0.38);
+    let step=0, next=AC.currentTime+0.2, lastBass=73.4;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.2) next=now+0.05;
+      while(next<now+LOOK){
+        const t=next, sec=Math.floor(step/64)%4, s64=step%64, bar=Math.floor(s64/16), s=step%16, root=prog[bar][0], chord=prog[bar][1];
+        const drums = sec===1 || sec===2;
+        // off-beat chord stabs
+        if(s%4===2 && sec!==3) for(const f of chord) chipStab([tone,fx], f, t, s16*1.4);
+        // sliding triangle bass on 8ths
+        if(s%2===0){ const f=root*2*(s===6||s===14?2:1); chipVoice(tone, 'triangle', f, t, s16*1.9, 0.11, {from:lastBass, slide:0.03}); lastBass=f; }
+        if(drums){
+          if(s%4===0) chipKick(tone, t);
+          if(s===4 || s===12) chipSnare(tone, t);
+          if(s%2===1) chipHat(tone, t, 0.6);
+        }
+        if(sec===0 && s===0) chipKick(tone, t, 0.7);
+        if(sec===3 && bar===3 && s>=8) chipSnare(tone, t, 0.35+(s-8)*0.08);   // roll back into the theme
+        if(sec>=2) chipVoice(tone, P25, chord[0]*2, t, s16*0.95, 0.01, {arp:chord.map(f=>f*2), arpRate:0.04});
+        if(drums) for(const [ls,f,len] of MEL) if(ls===s64) chipVoice([tone,echo,fx], 'square', f*(sec===2?2:1), t, s16*len*0.95, sec===2?0.022:0.028, {vib:5, vibDepth:0.01});
+        step++; next+=s16;
+      }
+    }, 40));
+  },
+  // "Залп": 124 BPM electro-house built on the gunner's letter-fan sound —
+  // bursts of falling sine "пиу" blips pitched to the chords, four-on-the-floor kick, off-beat bass, clap.
+  salvo(out, keep, timers, fx){
+    const s16=60/124/4;
+    const prog=[[46.25,[370,440,554.4]],[36.7,[293.7,370,440]],[55,[277.2,329.6,440]],[41.2,[246.9,329.6,415.3]]]; // F#m D A E
+    const HITS=[0,3,6,10,12,14];   // rhythm of the blip bursts inside a bar
+    const blip=(chord,t,dir)=>{    // the fan sound: 3 falling sines 25 ms apart, here on chord tones
+      const order = dir ? [0,1,2] : [2,1,0];
+      order.forEach((ci,k)=>{ const f0=chord[ci]*1.5, tt=t+k*0.025;
+        const o=AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(f0,tt); o.frequency.exponentialRampToValueAtTime(f0*0.27,tt+0.2);
+        const g=AC.createGain(); g.gain.setValueAtTime(0.0001,tt); g.gain.linearRampToValueAtTime(0.045,tt+0.002); g.gain.exponentialRampToValueAtTime(0.0001,tt+0.2);
+        o.connect(g); g.connect(out); g.connect(fx); o.start(tt); o.stop(tt+0.22); });
+      const s=AC.createBufferSource(); s.buffer=noiseBuf; const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.setValueAtTime(1300,t); bp.frequency.exponentialRampToValueAtTime(500,t+0.2);
+      const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.02,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
+      s.connect(bp); bp.connect(g); g.connect(out); s.start(t,Math.random()); s.stop(t+0.25);
+    };
+    const pf=AC.createBiquadFilter(); pf.type='lowpass'; pf.frequency.value=900;
+    const pump=AC.createGain(); const pg=AC.createGain(); pg.gain.value=0.011; pf.connect(pump); pump.connect(pg); pg.connect(out); pg.connect(fx);
+    const padO=[]; for(let i=0;i<3;i++) for(const det of [-8,8]){ const o=keep(AC.createOscillator()); o.type='sawtooth'; o.frequency.value=prog[0][1][i]; o.detune.value=det; o.connect(pf); o.start(); padO.push([o,i]); }
+    let step=0, next=AC.currentTime+0.2;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.2) next=now+0.05;
+      while(next<now+LOOK){
+        const t=next, sec=Math.floor(step/64)%4, s64=step%64, bar=Math.floor(s64/16), s=step%16, root=prog[bar][0], chord=prog[bar][1];
+        if(s===0) for(const [o,i] of padO) o.frequency.setTargetAtTime(chord[i], t, 0.05);
+        const kickOn = sec!==3;
+        if(kickOn && s%4===0){ synKick(out,t,1); pump.gain.setValueAtTime(0.3,t); pump.gain.linearRampToValueAtTime(1,t+0.2); }
+        if(s%4===2) synBass(out, root*2, t, s16*1.6);                                  // off-beat bass
+        if(sec>=1 && kickOn && (s===4||s===12)) synClap([out,fx], t);
+        if(sec>=1) synHat(out, t, s%2===0?0.35:0.7, s%4===2);
+        if(sec>=2 && HITS.includes(s)) blip(chord, t, (s/2|0)%2===0);
+        if(sec===3 && s%4===0) blip(chord, t, true);                                   // breakdown: blips on the beat
+        if(sec===3 && bar===3 && s>=8) synClap(out, t, 0.3+(s-8)*0.08);               // roll back in
+        step++; next+=s16;
+      }
+    }, 40));
+  },
+  // "Неон": 118 BPM dark synthwave/electro — running 16th-note bass, trance-gated chords, punchy drums,
+  // a short two-bar hook; groove · gated chords · hook · breakdown with snare roll
+  neon(out, keep, timers, fx){
+    const s16=60/118/4;
+    const prog=[[65.4,[261.6,311.1,392]],[51.9,[261.6,311.1,415.3]],[77.8,[311.1,392,466.2]],[58.3,[293.7,349.2,466.2]]]; // Cm Ab Eb Bb
+    const BASSPAT=[1,1,2,1, 1,1,2,1, 1,1,2,1, 1,1.5,2,1.5];
+    const GATE=[1,0,1,1, 0,1,0,1, 1,0,1,1, 0,1,1,0];
+    const HOOK=[[0,523.3,3],[4,622.3,3],[8,784,6],[16,698.5,3],[20,622.3,3],[24,587.3,6]];   // repeats every 2 bars
+    const gf=AC.createBiquadFilter(); gf.type='lowpass'; gf.frequency.value=2200; gf.Q.value=1;
+    const gate=AC.createGain(); gate.gain.value=0; const gg=AC.createGain(); gg.gain.value=0.016;
+    gf.connect(gate); gate.connect(gg); gg.connect(out); gg.connect(fx);
+    const chO=[]; for(let i=0;i<3;i++) for(const det of [-10,10]){ const o=keep(AC.createOscillator()); o.type='sawtooth'; o.frequency.value=prog[0][1][i]; o.detune.value=det; o.connect(gf); o.start(); chO.push([o,i]); }
+    const echo=chipEcho(out, s16*3, 0.3);
+    let step=0, next=AC.currentTime+0.2;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.2) next=now+0.05;
+      while(next<now+LOOK){
+        const t=next, sec=Math.floor(step/64)%4, s64=step%64, bar=Math.floor(s64/16), s=step%16, root=prog[bar][0], chord=prog[bar][1];
+        if(s===0) for(const [o,i] of chO) o.frequency.setTargetAtTime(chord[i], t, 0.03);
+        // running bass on every 16th
+        synBass(out, root*BASSPAT[s], t, s16*0.9, 0.055, 700);
+        // trance-gated chords from section 2 (and in the breakdown)
+        const gOn = sec>=1 && GATE[s];
+        gate.gain.setValueAtTime(gOn?1:0, t); if(gOn) gate.gain.setTargetAtTime(0, t+s16*0.55, 0.02);
+        if(sec!==3){
+          if(s===0 || s===8 || s===11) synKick(out,t,1);
+          if(sec>=1 && (s===4||s===12)) synSnare([out,fx], t);
+          if(s%2===0) synHat(out, t, 0.55, false);
+        }
+        if(sec===3 && bar===3 && s>=4) synSnare(out, t, 0.25+(s-4)*0.06);   // build-up roll
+        if(sec===2) for(const [hs,f,len] of HOOK) if(hs===s64%32) synLead([out,echo,fx], f, t, s16*len);
+        step++; next+=s16;
+      }
+    }, 40));
+  },
+  // "Кислота": 130 BPM acid techno — a squelchy resonant bassline with slides and accents whose filter slowly
+  // opens and closes over 8 bars, four-on-the-floor kick, off-beat open hats; groove · +clap · filter open · breakdown + riser
+  acid(out, keep, timers, fx){
+    const s16=60/130/4, A=110;
+    // [semitones from A2 or null for rest, accent, slide]
+    const PAT=[[0,1,0],[0,0,0],[12,0,1],[0,0,0],[3,1,0],[null],[7,0,0],[10,0,1],
+               [0,1,0],[12,0,0],[0,0,0],[3,0,1],[5,1,0],[3,0,0],[0,0,1],[-2,0,0]];
+    const echo=chipEcho(out, s16*3, 0.35);
+    let step=0, next=AC.currentTime+0.2, lastF=A;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.2) next=now+0.05;
+      while(next<now+LOOK){
+        const t=next, sec=Math.floor(step/64)%4, s64=step%64, bar=Math.floor(s64/16), s=step%16;
+        const sweep = 0.5 - 0.5*Math.cos(step/128*Math.PI*2);          // slow filter LFO over 8 bars
+        const base = sec===2 ? 900 + sweep*2600 : 350 + sweep*1300;
+        const n = PAT[s];
+        if(n[0]!==null){
+          const f = A*Math.pow(2,n[0]/12)*(bar===3 && s>=8 ? 1.5 : 1), acc=n[1], len=s16*(PAT[(s+1)%16][2]?1.05:0.75);
+          const o=AC.createOscillator(); o.type='sawtooth';
+          if(n[2]){ o.frequency.setValueAtTime(lastF,t); o.frequency.exponentialRampToValueAtTime(f,t+s16*0.6); } else o.frequency.setValueAtTime(f,t);
+          const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.Q.value=14;
+          lf.frequency.setValueAtTime(base*(acc?2.2:1.3),t); lf.frequency.exponentialRampToValueAtTime(Math.max(120,base*0.45),t+len);
+          const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(acc?0.07:0.05,t+0.004); g.gain.setTargetAtTime(0.0001,t+len,0.02);
+          o.connect(lf); lf.connect(g); g.connect(out); if(sec===3) g.connect(echo);
+          o.start(t); o.stop(t+len+0.1); lastF=f;
+        }
+        const drums = sec!==3;
+        if(drums && s%4===0) synKick(out,t,1.05);
+        if(drums && s%4===2) synHat(out,t,0.9,true);
+        if(drums && sec>=1) synHat(out,t,s%2?0.25:0.45,false);
+        if(drums && sec>=1 && (s===4||s===12)) synClap([out,fx],t,0.9);
+        if(sec===2 && (s===7||s===15)) synClap(out,t,0.35);                // ghost claps when the filter is open
+        if(sec===3 && bar===3 && s===0) riser(out,t,s16*16);
+        step++; next+=s16;
+      }
+    }, 40));
+  },
+  // "Диско": 116 BPM space disco — octave-bouncing bass, funky muted-guitar plucks, string swells and runs,
+  // four-on-the-floor with open hats; groove · +guitar · +strings & claps · breakdown + riser
+  disco(out, keep, timers, fx){
+    const s16=60/116/4;
+    const prog=[[55,[220,261.6,329.6,392]],[73.4,[220,293.7,370,440]],[43.65,[220,261.6,349.2,440]],[41.2,[207.7,246.9,329.6,415.3]]]; // Am7 D F E
+    const GTR=[2,3,6,10,11,14];
+    const sf=AC.createBiquadFilter(); sf.type='lowpass'; sf.frequency.value=1800;
+    const sg=AC.createGain(); sg.gain.value=0.0001; sf.connect(sg); sg.connect(out); sg.connect(fx);
+    const strO=[]; for(let i=0;i<4;i++) for(const det of [-12,0,12]){ const o=keep(AC.createOscillator()); o.type='sawtooth'; o.frequency.value=prog[0][1][i]*2; o.detune.value=det; o.connect(sf); o.start(); strO.push([o,i]); }
+    const pluck=(f,t)=>{ const o=AC.createOscillator(); o.type='square'; o.frequency.value=f;
+      const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=2.5; bp.frequency.setValueAtTime(2400,t); bp.frequency.exponentialRampToValueAtTime(900,t+0.08);
+      const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.03,t+0.002); g.gain.exponentialRampToValueAtTime(0.0001,t+0.09);
+      o.connect(bp); bp.connect(g); g.connect(out); g.connect(fx); o.start(t); o.stop(t+0.1); };
+    let step=0, next=AC.currentTime+0.2;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.2) next=now+0.05;
+      while(next<now+LOOK){
+        const t=next, sec=Math.floor(step/64)%4, s64=step%64, bar=Math.floor(s64/16), s=step%16, root=prog[bar][0], chord=prog[bar][1];
+        if(s===0){ for(const [o,i] of strO) o.frequency.setTargetAtTime(chord[i]*2, t, 0.06);
+          const on = sec>=2; sg.gain.cancelScheduledValues(t); sg.gain.setTargetAtTime(on?0.009:0.0001, t, on?0.5:0.3); }
+        if(s%2===0) synBass(out, root*2*(s%4===2?2:1), t, s16*1.6, 0.07, 1100);     // classic octave disco bass
+        const drums = sec!==3;
+        if(drums && s%4===0) synKick(out,t,0.95);
+        if(drums && s%4===2) synHat(out,t,1,true);
+        if(drums && s%2===1) synHat(out,t,0.3,false);
+        if(drums && sec>=2 && (s===4||s===12)) synClap([out,fx],t,0.8);
+        if(sec>=1 && sec!==3 && GTR.includes(s)) pluck(chord[(s+bar)%4]*2, t);
+        if(sec>=2 && bar===3 && s>=12){ const f=chord[(s-12)%4]*4; chipVoice([out,fx],'sawtooth',f,t,s16*0.9,0.012); }   // string run into the next loop
+        if(sec===3 && bar===3 && s===0) riser(out,t,s16*16);
+        step++; next+=s16;
+      }
+    }, 40));
+  },
+  // "Брейк": 136 BPM big beat — a broken breakbeat (kick on 1 and the "and" of 3, snare on 2 and 4 with ghost notes),
+  // a gritty distorted bass riff, detuned "hoover" stabs at the top of each bar; riff · +breaks · +stabs · breakdown + riser
+  breaks(out, keep, timers, fx){
+    const s16=60/136/4, E=82.4;
+    const RIFF=[0,null,0,null, 3,null,5,null, 0,null,7,6, 5,null,3,null];   // semitones from E2
+    const BARS=[0,0,-2,3];                                                  // riff transposition per bar
+    const drive=AC.createWaveShaper(); drive.curve=DIST; const pre=AC.createGain(); pre.gain.value=0.6; pre.connect(drive);
+    const bl=AC.createBiquadFilter(); bl.type='lowpass'; bl.frequency.value=1400; bl.Q.value=2; drive.connect(bl);
+    const bg=AC.createGain(); bg.gain.value=0.07; bl.connect(bg); bg.connect(out);
+    const hoover=(f,t)=>{ const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.022,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+0.6);
+      const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.frequency.setValueAtTime(3000,t); lf.frequency.exponentialRampToValueAtTime(600,t+0.6);
+      for(const det of [-25,-9,0,9,25]){ const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(f*0.94,t); o.frequency.exponentialRampToValueAtTime(f,t+0.08); o.detune.value=det; o.connect(lf); o.start(t); o.stop(t+0.65); }
+      lf.connect(g); g.connect(out); g.connect(fx); };
+    let step=0, next=AC.currentTime+0.2;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.2) next=now+0.05;
+      while(next<now+LOOK){
+        const t=next, sec=Math.floor(step/64)%4, s64=step%64, bar=Math.floor(s64/16), s=step%16;
+        const n=RIFF[s];
+        if(n!==null && !(sec===3 && bar<2)){
+          const f=E*Math.pow(2,(n+BARS[bar])/12), o=AC.createOscillator(); o.type='sawtooth'; o.frequency.value=f;
+          const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(1,t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+s16*1.8);
+          o.connect(g); g.connect(pre); o.start(t); o.stop(t+s16*2);
+        }
+        const drums = sec!==3 && sec!==0 || (sec===0 && bar>=2);
+        if(drums){
+          if(s===0 || s===10) synKick(out,t,1.1);
+          if(s===4 || s===12) synSnare([out,fx],t,1.1);
+          if(s===7 || s===15) synSnare(out,t,0.3);                                     // ghost notes
+          if(s%2===0) synHat(out,t,s%4===2?0.8:0.4,false);
+          if(s===14 && bar===3) synHat(out,t,1,true);
+        }
+        if(sec>=2 && sec!==3 && s===0) hoover(E*4*Math.pow(2,BARS[bar]/12), t);
+        if(sec===3 && bar===2 && s===0) riser(out,t,s16*32);
+        if(sec===3 && bar===3 && s>=8) synSnare(out,t,0.3+(s-8)*0.09);
+        step++; next+=s16;
+      }
+    }, 40));
+  },
+  // "Фанк": 108 BPM electro-funk in D dorian — slap-style plucked bass, swung clav chops, brass stabs on the "and" of 4,
+  // syncopated kick and claps on 2 and 4; groove · +clav · +brass · bass-and-drums break
+  funk(out, keep, timers, fx){
+    const s16=60/108/4, P25=pulseWave(0.25);
+    const prog=[[73.4,[293.7,349.2,440,523.3]],[73.4,[293.7,349.2,440,523.3]],[98,[293.7,392,493.9,587.3]],[98,[293.7,392,493.9,587.3]]]; // Dm7 Dm7 G7 G7
+    const BASS=[[0,1],[3,2],[4,1],[7,2],[10,1],[11,1.5],[14,2]];   // step, octave multiplier (2 = "pop" an octave up)
+    const CLAV=[2,5,6,9,13];
+    const KICK=[0,6,10];
+    const swing = s => s%2===1 ? s16*0.18 : 0;
+    const slap=(f,t,pop)=>{ const o=AC.createOscillator(); o.type='square'; o.frequency.value=f;
+      const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.Q.value=5; lf.frequency.setValueAtTime(pop?3200:2000,t); lf.frequency.exponentialRampToValueAtTime(220,t+0.16);
+      const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(pop?0.05:0.065,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+0.2);
+      o.connect(lf); lf.connect(g); g.connect(out); o.start(t); o.stop(t+0.22); };
+    const brass=(chord,t)=>{ for(const f of chord.slice(1)){ const o=AC.createOscillator(); o.type='sawtooth'; o.frequency.setValueAtTime(f*0.97,t); o.frequency.exponentialRampToValueAtTime(f,t+0.04);
+      const lf=AC.createBiquadFilter(); lf.type='lowpass'; lf.frequency.setValueAtTime(800,t); lf.frequency.exponentialRampToValueAtTime(2800,t+0.05); lf.frequency.exponentialRampToValueAtTime(900,t+0.3);
+      const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(0.016,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+0.32);
+      o.connect(lf); lf.connect(g); g.connect(out); g.connect(fx); o.start(t); o.stop(t+0.35); } };
+    let step=0, next=AC.currentTime+0.2;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.2) next=now+0.05;
+      while(next<now+LOOK){
+        const t0=next, sec=Math.floor(step/64)%4, s64=step%64, bar=Math.floor(s64/16), s=step%16, t=t0+swing(s), root=prog[bar][0], chord=prog[bar][1];
+        for(const [bs,m] of BASS) if(bs===s) slap(root*m, t, m===2);
+        if(KICK.includes(s)) synKick(out,t,0.95);
+        if(s===4||s===12) synClap([out,fx],t,0.85);
+        synHat(out,t,s%4===2?0.7:0.3,false);
+        if(sec>=1 && sec!==3 && CLAV.includes(s)) chipVoice([out,fx], P25, chord[(s+bar)%4], t, s16*0.6, 0.022, {sus:0.4});
+        if(sec===2 && s===14 && bar%2===1) brass(chord, t);
+        if(sec===2 && s===6 && bar%2===0) brass(chord, t);
+        step++; next+=s16;
+      }
+    }, 40));
+  },
+  // "Глубина": open deep space — a very low beating drone, a slowly breathing "wind", and rare distant pings in reverb
+  deep(out, keep, timers, fx){
+    const s=keep(AC.createBufferSource()); s.buffer=brownBuf; s.loop=true;
+    const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=130;
+    const g=AC.createGain(); g.gain.value=0.32; s.connect(f); f.connect(g); g.connect(out); s.start();
+    for(const [fr,v] of [[32.7,0.08],[32.95,0.07],[49.1,0.025],[65.4,0.012]]){ const o=keep(AC.createOscillator()); o.type='sine'; o.frequency.value=fr; const og=AC.createGain(); og.gain.value=v; o.connect(og); og.connect(out); o.start(); }
+    // breathing wind: band-passed noise whose centre drifts slowly
+    const w=keep(AC.createBufferSource()); w.buffer=noiseBuf; w.loop=true;
+    const bp=AC.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=450; bp.Q.value=1.4;
+    const lfo=keep(AC.createOscillator()); lfo.frequency.value=0.035; const lg=AC.createGain(); lg.gain.value=280; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
+    const amp=keep(AC.createOscillator()); amp.frequency.value=0.06; const ag=AC.createGain(); ag.gain.value=0.02; const wg=AC.createGain(); wg.gain.value=0.035;
+    amp.connect(ag); ag.connect(wg.gain); amp.start();
+    w.connect(bp); bp.connect(wg); wg.connect(out); wg.connect(fx); w.start();
+    // distant pings
+    let next = AC.currentTime + 4;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.5) next=now+1;
+      if(next<now+LOOK){
+        const t=next, f0=pick([1567.98,1318.5,2093,1760]);
+        const o=AC.createOscillator(); o.type='sine'; o.frequency.value=f0;
+        const og=AC.createGain(); og.gain.setValueAtTime(0.0001,t); og.gain.exponentialRampToValueAtTime(0.016,t+0.01); og.gain.exponentialRampToValueAtTime(0.0001,t+2.6);
+        const pw=AC.createGain(); pw.gain.value=3; o.connect(og); og.connect(out); og.connect(pw); pw.connect(fx); o.start(t); o.stop(t+2.7);
+        next += rnd(6,12);
+      }
+    }, 200));
+  },
+  // "Станция": inside an orbital station — mains hum with harmonics, ventilation, a steady machinery thump, rare status beeps
+  station(out, keep, timers, fx){
+    const hf=AC.createBiquadFilter(); hf.type='lowpass'; hf.frequency.value=420; hf.connect(out);
+    const hum=keep(AC.createOscillator()); hum.type='sawtooth'; hum.frequency.value=50; const hg=AC.createGain(); hg.gain.value=0.022; hum.connect(hg); hg.connect(hf); hum.start();
+    for(const [fr,v] of [[100,0.03],[150,0.012],[200,0.006]]){ const o=keep(AC.createOscillator()); o.type='sine'; o.frequency.value=fr; const og=AC.createGain(); og.gain.value=v; o.connect(og); og.connect(out); o.start(); }
+    // ventilation: band-passed noise that swells and fades slowly
+    const v=keep(AC.createBufferSource()); v.buffer=noiseBuf; v.loop=true;
+    const vb=AC.createBiquadFilter(); vb.type='bandpass'; vb.frequency.value=900; vb.Q.value=0.7;
+    const vg=AC.createGain(); vg.gain.value=0.03; const vl=keep(AC.createOscillator()); vl.frequency.value=0.18; const vlg=AC.createGain(); vlg.gain.value=0.012; vl.connect(vlg); vlg.connect(vg.gain); vl.start();
+    v.connect(vb); vb.connect(vg); vg.connect(out); v.start();
+    const rumble=keep(AC.createBufferSource()); rumble.buffer=brownBuf; rumble.loop=true; const rf=AC.createBiquadFilter(); rf.type='lowpass'; rf.frequency.value=160;
+    const rg=AC.createGain(); rg.gain.value=0.2; rumble.connect(rf); rf.connect(rg); rg.connect(out); rumble.start();
+    // machinery thump every 2 s and occasional status beeps
+    let next = AC.currentTime + 0.5, beep = AC.currentTime + 6;
+    timers.push(setInterval(()=>{
+      const now=AC.currentTime; if(next<now-0.5) next=now+0.2; if(beep<now-0.5) beep=now+3;
+      while(next<now+LOOK){
+        const t=next, o=AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(62,t); o.frequency.exponentialRampToValueAtTime(40,t+0.25);
+        const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.06,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+0.35);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t+0.4);
+        next += 2;
+      }
+      if(beep<now+LOOK){
+        const t=beep;
+        for(const [dt,f0] of [[0,880],[0.14,1320]]){ const o=AC.createOscillator(); o.type='sine'; o.frequency.value=f0;
+          const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t+dt); g.gain.exponentialRampToValueAtTime(0.012,t+dt+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+dt+0.18);
+          o.connect(g); g.connect(out); g.connect(fx); o.start(t+dt); o.stop(t+dt+0.2); }
+        beep += rnd(8,15);
+      }
+    }, 200));
+  }
+};
+function setTrack(name){
+  if(!TRACKS[name]) name='drone';
+  try{ localStorage.setItem('bukvoboy.track', name); }catch(e){}
+  initAudio(); playTrack(name);
+  if(!musicOn) setMusic(true); else setAmbient(ambLevel);
+  syncTrackUI();
+}
+function syncTrackUI(){ for(const b of document.querySelectorAll('[data-track]')) b.setAttribute('aria-pressed', String(b.dataset.track===trackName)); }
+// background music (ambient drone) and sound effects are switched separately
+function setMusic(on){ musicOn=on; try{ localStorage.setItem('bukvoboy.music', on?'1':'0'); }catch(e){} setAmbient(ambLevel); syncSoundUI(); }
+function setSfx(on){
+  sfxOn=on; try{ localStorage.setItem('bukvoboy.sfx', on?'1':'0'); }catch(e){}
+  applySfxGain(0.03);
+  if(AC && transOut){ const t=AC.currentTime; transOut.gain.setTargetAtTime(on?1.3:0,t,0.03); transRev.gain.setTargetAtTime(on?1:0,t,0.03); }
+  syncSoundUI();
+}
+function syncSoundUI(){
+  if(typeof syncVkbSound === 'function') syncVkbSound();
+  const m=$('bMusic'), s=$('bMute');
+  m.classList.toggle('off',!musicOn); m.setAttribute('aria-label', musicOn?'Выключить музыку':'Включить музыку'); m.setAttribute('aria-pressed', String(musicOn));
+  s.classList.toggle('off',!sfxOn); s.setAttribute('aria-label', sfxOn?'Выключить звуки':'Включить звуки'); s.setAttribute('aria-pressed', String(sfxOn));
+  for(const b of document.querySelectorAll('[data-toggle]')){
+    const on = b.dataset.toggle==='music' ? musicOn : sfxOn;
+    b.setAttribute('aria-pressed', String(on));
+    b.textContent = (b.dataset.toggle==='music' ? 'Музыка: ' : 'Звуки: ') + (on ? 'вкл' : 'выкл');
+  }
+}
+
+// ================= game state =================
+let state='menu';
+let enemies=[], bullets=[], parts=[], floaters=[], rings=[];
+let target=null, wave=0, toSpawn=0, spawnT=0, interT=0, bannerT=0, bannerText='', bannerSub='';
+let missF=0, lives=3, invuln=0;
+// shield: double-tap the ship (or Space) — a 5 s bubble that destroys whatever touches it, then a 25 s recharge
+const SHIELD_TIME=5, SHIELD_CD=25;
+let shieldT=0, shieldCD=0, lastShipTap=0, shieldFlash=0;
+function activateShield(){
+  if(state!=='play' || shieldT>0 || shieldCD>0) return;
+  shieldT = SHIELD_TIME; shieldCD = SHIELD_TIME + SHIELD_CD;
+  rings.push({x:ship.x,y:ship.y,r:20,max:70,life:1,col:'127,227,255',w:2.5});
+  SFX.shieldOn();
+}
+let score=0, combo=0, maxCombo=0, hits=0, misses=0, kills=0, emp=1, playTime=0, overT=0, shake=0, latinT=0, flashA=0, danger=0, alarmT=0;
+let bossPending=false, killerWord='';
+const KIND_GLOW = {basic:'red', scout:'yellow', blue:'blue', green:'green', carrier:'teal', gunner:'orange', shot:'plasma', boss:'violet'};
+const KIND_INFO = {carrier:['Носитель','Выплёвывает дроны со словами из 3 букв'], gunner:['Стрелок','Бьёт веером плазменных букв']};
+let seen = new Set(), forceKind=null, forceAt=-1;
+const SHOT_LETTERS = 'абвгдежзиклмнопрстуфхчшэюя';
+const aliveOf = k => enemies.filter(e=>e.alive&&e.kind===k).length;
+
+function resetGame(){
+  enemies=[]; bullets=[]; parts=[]; floaters=[]; rings=[]; wrecks=[]; target=null;
+  score=0; combo=0; maxCombo=0; hits=0; misses=0; kills=0; emp=1; playTime=0; shake=0; flashA=0; danger=0;
+  lives=3; invuln=0; updateLives(); shieldT=0; shieldCD=0;
+  seen=new Set(); wave=0; warp=1; interT=0; setSector(0); nextWave();
+}
+// Waves 1–5 are training: word length grows one letter per wave, no big ships; the boss closes wave 5.
+// From wave 6 the main game runs at difficulty dwave() (wave 6 plays like the former wave 2).
+const TRAIN = { 1:{n:10,gap:1.1,tt:11,what:'одиночные буквы'}, 2:{n:10,gap:1.4,tt:11,what:'слова из 2 букв'}, 3:{n:12,gap:1.5,tt:11,what:'слова из 3 букв'},
+                4:{n:12,gap:1.5,tt:10.5,what:'слова из 4 букв'}, 5:{n:12,gap:1.6,tt:10.5,what:'слова из 5 букв'} };
+const dwave = () => Math.max(1, wave-4);
+function nextWave(){
+  wave++;
+  bossPending = wave%5===0;            // every 5th wave ends with a boss
+  const tr = TRAIN[wave];
+  toSpawn = tr ? tr.n : 6 + dwave()*2;
+  spawnT = 3.3;   // first enemy arrives once the title card has opened up again
+  forceKind = wave===6 ? 'carrier' : (wave===7 ? 'gunner' : null);
+  forceAt = Math.floor(toSpawn/2);
+  // drop out of hyperspace and show the cinematic title card
+  introT = INTRO; introWave = wave; introBoss = bossPending;
+  introSub = 'Целей: ' + toSpawn + (tr ? ' · ' + tr.what : '') + (bossPending ? ' · в конце босс' : '') + (wave===1 ? ' · начинайте печатать' : '');
+  if((wave-1)%5===0) introSub = 'Сектор «' + SECTORS[sectorOf(wave)].name + '» · ' + introSub;   // first wave of a new sector
+  warpTarget = 0; flashA = Math.max(flashA, 0.3); bannerT = 0;
+  SFX.warpDrop(); musicSweep(false);   // no cinematic chord: it clashed with the music
+  setTimeout(()=>{ if(ducked) duckSfx(false); }, 1200);   // game sounds return before enemies arrive
+}
+const INTRO = 3.4;
+let introT=0, introWave=0, introBoss=false, introSub='', warp=0, warpTarget=0, jumped=false, chimed=false;
+function warpIn(e){ e.warp = 1; SFX.fwoom(e.x); return e; }
+// Letters a new word may NOT start with: the first letter of every word on the field
+// (even one already being typed) and the next letter of every word in progress.
+function usedLetters(){
+  const s=new Set();
+  for(const e of enemies){
+    if(!e.alive) continue;
+    s.add(norm(e.word[0]));
+    if(!e.doomed && e.typed<e.word.length) s.add(norm(e.word[e.typed]));
+  }
+  return s;
+}
+function pickWord(pool){
+  const used=usedLetters(), onField=new Set(enemies.filter(e=>e.alive).map(e=>e.word));
+  const okWords = pool.filter(w => !used.has(norm(w[0])) && !onField.has(w));
+  return okWords.length ? pick(okWords) : null;
+}
+function travelTime(len){ const base = TRAIN[wave] ? TRAIN[wave].tt : Math.max(6, 15.5 - dwave()*0.65); return base * (1 + (len-5)*0.035); }
+function spawnEnemy(word,x,y,opts={}){
+  const e = {word, typed:0, x, y, r:14, boss:false, kind:'basic', alive:true, queue:[], hitF:0, missF:0, kb:0, wob:Math.random()*6.28, ang:Math.PI/2, minT:0, born:0, lockT:0, pop:0};
+  e.speed = (H*0.92)/travelTime(word.length);
+  const r = Math.random();
+  e.pat = r<0.35 ? 'dive' : (r<0.72 ? 'wander' : 'swoop');
+  e.wT = rnd(3.5,8) * Math.max(0.45, 1 - dwave()*0.04);
+  e.swoopDive = Math.random() < 0.4;
+  e.hx = rnd(-0.4,0.4); e.hy = 1;
+  Object.assign(e, opts);
+  if(e.kind==='basic') e.kind = word.length<=3 ? 'scout' : word.length>=10 ? 'green' : word.length>=7 ? 'blue' : 'basic';   // colour by word length
+  enemies.push(e); return e;
+}
+function announce(kind){
+  if(seen.has(kind)) return; seen.add(kind);
+  bannerText = KIND_INFO[kind][0]; bannerSub = KIND_INFO[kind][1]; bannerT = 2.6; SFX.ping();
+}
+function spawnCarrier(){
+  const w = pickWord(L); if(!w) return false;
+  warpIn(spawnEnemy(w, rnd(W*.2,W*.8), rnd(H*.06,H*.16), {kind:'carrier', r:26, speed:(H*0.92)/(travelTime(w.length)*2.3), minT:2, pat:'wander', wT:rnd(9,13)}));
+  announce('carrier'); return true;
+}
+function spawnGunner(){
+  const w = pickWord(M); if(!w) return false;
+  warpIn(spawnEnemy(w, rnd(W*.15,W*.85), rnd(H*.05,H*.15), {kind:'gunner', r:20, speed:(H*0.92)/(travelTime(w.length)*2), fireT:2.6, pat:'wander', wT:rnd(10,14), fanSnd:(Math.random()*3)|0}));
+  announce('gunner'); return true;
+}
+function fireFan(g){
+  const n = g.fanN || (dwave()>=7 ? 7 : 5), spread = 0.34;
+  const base = Math.atan2(ship.y-g.y, ship.x-g.x) + rnd(-0.12,0.12);
+  const used = usedLetters();
+  for(let i=0;i<n;i++){
+    const free = [...SHOT_LETTERS].filter(c=>!used.has(c)); if(!free.length) break;
+    const c = pick(free); used.add(c);
+    const a = base + (i-(n-1)/2)*spread;
+    spawnEnemy(c, g.x+Math.cos(a)*g.r, g.y+Math.sin(a)*g.r, {kind:'shot', r:15, speed:H/Math.max(3.4, 5-dwave()*0.08), vx:Math.cos(a), vy:Math.sin(a), pat:'shot'});
+  }
+  // each gunner has its own volley sound; the boss cycles through all three
+  const snd = g.boss ? (g.volleys = (g.volleys||0)+1) % 3 : (g.fanSnd||0);
+  g.kb = 60; g.charged=false; SFX.fan(g.x,n,snd);
+  burst(g.x+Math.cos(base)*g.r, g.y+Math.sin(base)*g.r, 0.4, 'orange', true);
+}
+function trainingPool(){
+  // each warm-up wave uses words of exactly its own length: 1, 2, 3, 4, 5 letters
+  switch(wave){
+    case 1: return LETTERS1;
+    case 2: return WORDS2;
+    case 3: return S3;
+    case 4: return W4;
+    default: return W5;
+  }
+}
+function spawnRegular(){
+  if(TRAIN[wave]){
+    const w = pickWord(trainingPool());
+    if(!w) return false;   // no free first letter right now — try again shortly
+    warpIn(spawnEnemy(w, rnd(W*0.08, W*0.92), rnd(H*0.03, H*0.17)));
+    return true;
+  }
+  const d = dwave();
+  if(forceKind && toSpawn<=forceAt && aliveOf('carrier')+aliveOf('gunner')===0){ const k=forceKind; forceKind=null; if(k==='carrier'?spawnCarrier():spawnGunner()) return true; }
+  // never more than one big ship (carrier or gunner) on screen, including one still blowing up
+  const bigBusy = aliveOf('carrier') + aliveOf('gunner') + wrecks.filter(w=>w.kind!=='boss').length > 0;
+  if(!bigBusy && d>=2 && Math.random()<0.1 && spawnCarrier()) return true;
+  if(!bigBusy && d>=3 && Math.random()<0.1 && spawnGunner()) return true;
+  const longP = clamp((d-2)*0.07,0,0.4), shortP = clamp(0.7-d*0.08,0.15,0.7);
+  const r=Math.random();
+  const pool = r<longP ? L : (r<longP+shortP ? W4 : M);   // short pick = exactly 4 letters
+  const w = pickWord(pool) || pickWord(ALL4);
+  if(!w) return false;
+  warpIn(spawnEnemy(w, rnd(W*0.08, W*0.92), rnd(H*0.03, H*0.17)));
+  return true;
+}
+// Boss lines: the player types the boss's taunt word by word. Each boss (every 5 waves) gets a longer one.
+const BOSS_LINES = [
+  ['я съем твою клавиатуру', 'печатай быстрее черепаха', 'мой лазер больше твоего', 'сдавайся или жми пробел'],
+  ['твоя скорость печати смешит мою бабушку', 'я прилетел за вашими котами и пельменями', 'сдавайся или я отключу тебе интернет', 'на нашей планете печатают ногами быстрее'],
+  ['мы тысячу лет летели чтобы поставить тебе двойку', 'сначала научись печатать без ошибок а потом спасай галактику', 'ваша планета арестована за слишком медленный набор текста']
+];
+function spawnBoss(){
+  const tier = Math.min(2, Math.floor(wave/5)-1), words = pick(BOSS_LINES[tier]).split(' ');
+  // patrols along the top, sweeping left and right, and fires fans of letters
+  const e = warpIn(spawnEnemy(words[0], W/2, H*0.12, {r:34, boss:true, kind:'boss', pat:'patrol', speed:0,
+    queue:words.slice(1), sentence:words, wi:0, maxHp:words.length, fireT:2.5, fireEvery:[3.4,2.8,2.4][tier], fanN:[3,5,6][tier]}));
+  e.hp = words.length;
+  bannerText = 'Босс'; bannerSub = 'Наберите его фразу слово за словом'; bannerT = 2.6; SFX.ping();
+  shake = Math.max(shake, 10); flashA = Math.max(flashA, 0.3);
+}
+function spawnMinion(src){
+  const w = pickWord(S3); if(!w) return;   // carriers launch 3-letter words only
+  const a = rnd(0, Math.PI*2);
+  spawnEnemy(w, src.x+Math.cos(a)*src.r*0.8, src.y+Math.sin(a)*src.r*0.6, {speed:(H*0.92)/Math.max(5.5, 11-dwave()*0.25)});
+  SFX.launch(src.x);
+}
+
+// ================= input =================
+function handleChar(raw, code){
+  let ch = raw.toLowerCase();
+  if(!RU.includes(ch)){
+    let m = code && CODE2RU[code];
+    if(!m){ const i = LAT.indexOf(ch); if(i>=0) m = LATRU[i]; }
+    if(!m) return false;
+    ch = m; latinT = 3;
+  }
+  if(state!=='play') return true;
+  typeChar(norm(ch));
+  return true;
+}
+function typeChar(c){
+  if(target && !target.alive) target=null;
+  // incoming letter-shots come first: a matching shot is shot down right away,
+  // and the word being typed keeps its lock and progress so typing simply continues afterwards
+  let shot=null, shotD=Infinity;
+  for(const e of enemies){
+    if(e.kind!=='shot' || !e.alive || e.doomed || norm(e.word[0])!==c) continue;
+    const d = Math.hypot(e.x-ship.x, e.y-ship.y);
+    if(d<shotD){ shotD=d; shot=e; }
+  }
+  if(shot && shot!==target){ shot.lockT=0; hit(shot); return; }
+  if(!target){
+    let bestE=null, bestD=Infinity;
+    for(const e of enemies){
+      if(!e.alive || e.doomed || norm(e.word[e.typed])!==c) continue;
+      const d = Math.hypot(e.x-ship.x, e.y-ship.y);
+      if(d<bestD){ bestD=d; bestE=e; }
+    }
+    if(!bestE){ miss(null); return; }
+    target = bestE; target.lockT = 0; SFX.lock(target.x);
+  }
+  if(norm(target.word[target.typed])===c) hit(target); else miss(target);
+}
+function mult(){ return Math.min(5, 1 + Math.floor(combo/12)); }
+function hit(e){
+  e.typed++; hits++; combo++; maxCombo=Math.max(maxCombo,combo);
+  score += 10*mult();
+  // the enemy reacts (and dies) only when this laser bolt actually reaches it — see the bullet loop
+  const last = e.typed>=e.word.length && !(e.boss && e.queue.length);
+  const nx = ship.x+Math.cos(ship.ang)*24, ny = ship.y+Math.sin(ship.ang)*24;
+  bullets.push({x:nx, y:ny, px:nx, py:ny, t:e, tx:e.x, ty:e.y, kill:last});
+  ship.recoil = 1; ship.muzzle = 1;
+  SFX.laser(ship.x);
+  if(e.typed>=e.word.length){
+    if(e.boss && e.queue.length){
+      burst(e.x,e.y,1.0,'violet'); SFX.explode(e.x,1.0);
+      const bonus=e.word.length*8*mult(); score += bonus; addFloat(e.x,e.y-48,'+'+bonus);
+      e.hp--; e.wi=(e.wi||0)+1; e.word = e.queue.shift(); e.typed=0; target=null; e.kb = 120; shake=Math.max(shake,6);
+      return;
+    }
+    // word complete: the ship is doomed, the final bolt is on its way
+    e.doomed = true; if(target===e) target=null;
+  }
+}
+function bulletHit(b){
+  const e = b.t; if(!e || !e.alive) return;
+  e.hitF = 1; e.kb = Math.min(e.kb + (e.boss?20:55), e.boss?45:150);
+  e.stun = e.boss ? 0.18 : 0.45;   // each hit holds the ship back for a moment
+  if(b.kill) killEnemy(e, true);
+}
+function miss(e){
+  misses++; combo=0;
+  if(e) e.missF = 1;
+  shake = Math.max(shake, 4);
+  missF = 1;
+  rings.push({x:ship.x,y:ship.y,r:14,max:46,life:1,col:'255,90,79',w:2});
+  floaters.push({x:ship.x, y:ship.y-44, t:'МИМО', life:1, col:'#ff5a4f'});
+  SFX.miss();
+}
+function killEnemy(e, scored){
+  e.alive=false; kills++;
+  if(target===e) target=null;
+  const shot = e.kind==='shot', heavy = e.kind==='carrier'||e.kind==='gunner';
+  const size = e.boss ? 3 : (heavy ? 1.7 : (shot ? 0.45 : 1));
+  if(scored){
+    const bonus = e.word.length*5*mult() + (e.boss?500:0) + (heavy?100:0);
+    score += bonus; addFloat(e.x, e.y-22, '+'+bonus);
+  }
+  if(heavy || e.boss){
+    // big ships don't vanish at once: the burning hull drifts, spins and blows apart in a chain
+    burst(e.x, e.y, 0.8, KIND_GLOW[e.kind]); SFX.explode(e.x, 0.8); shake=Math.max(shake,5);
+    wrecks.push({x:e.x, y:e.y, vx:(e.hx||0)*e.speed*0.35, vy:(e.hy||0)*e.speed*0.35, rot:e.kind==='boss'?0:e.ang-Math.PI/2,
+      spin:rnd(-1.6,1.6)*(e.boss?0.4:1), spr:SPR[e.kind], r:e.r, kind:e.kind, t:0, dur:e.boss?1.1:0.5, nextPop:0.12, size});
+    return;
+  }
+  burst(e.x, e.y, size, KIND_GLOW[e.kind]||'red', shot);
+  if(shot) SFX.pop(e.x); else SFX.explode(e.x, size);
+}
+let wrecks = [];
+function updateWrecks(dt){
+  for(const w of wrecks){
+    w.t += dt; w.x += w.vx*dt; w.y += w.vy*dt; w.rot += w.spin*dt; w.vx *= 1-0.6*dt; w.vy *= 1-0.6*dt;
+    w.nextPop -= dt;
+    if(w.nextPop<=0 && w.t < w.dur){
+      w.nextPop = rnd(0.11,0.22) * (w.kind==='boss'?0.75:1);
+      const a = rnd(0,6.283), d = rnd(0.25,0.95)*w.r;
+      const px = w.x+Math.cos(a)*d, py = w.y+Math.sin(a)*d;
+      burst(px, py, w.kind==='boss'?1.1:0.65, KIND_GLOW[w.kind]); SFX.explode(px, w.kind==='boss'?0.9:0.6);
+      shake = Math.max(shake, w.kind==='boss'?6:3);
+    }
+    if(w.t >= w.dur){
+      w.done = true;
+      burst(w.x, w.y, w.size*1.35, KIND_GLOW[w.kind]); burst(w.x, w.y, w.size*0.6, 'white');
+      rings.push({x:w.x,y:w.y,r:w.r,max:w.r*(w.kind==='boss'?12:7),life:1,col:'255,220,180',w:2.5});
+      SFX.bigBoom(w.x, w.size);
+      shake = Math.max(shake, w.kind==='boss'?22:10); flashA = Math.max(flashA, w.kind==='boss'?0.6:0.22);
+    }
+  }
+  wrecks = wrecks.filter(w=>!w.done);
+}
+function drawWrecks(t){
+  for(const w of wrecks){
+    const k = w.t/w.dur, flick = 0.75 + Math.random()*0.25;
+    ctx.globalAlpha = flick;
+    drawSprite(w.spr, w.x, w.y, w.rot);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation='lighter';
+    // fires on the hull, and heat building toward the final blast
+    for(let i=0;i<3;i++){ const a = w.rot*0.7 + i*2.1, d = w.r*0.5;
+      glow(GLOW.fire, w.x+Math.cos(a)*d, w.y+Math.sin(a)*d, w.r*(0.9+Math.random()*0.5), 0.7); }
+    glow(GLOW.white, w.x, w.y, w.r*(1+k*3), k*0.8);
+    glow(GLOW[KIND_GLOW[w.kind]], w.x, w.y, w.r*(2+k*3), 0.3+k*0.5);
+    ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+  }
+}
+function fireEmp(){
+  if(state!=='play' || emp<=0) return;
+  emp--; combo=0;
+  rings.push({x:ship.x,y:ship.y,r:10,max:Math.hypot(W,H),life:1,col:'255,190,110',w:3,emp:true});
+  for(const e of enemies){
+    if(!e.alive) continue;
+    if(e.boss){ e.kb = 260; e.y = Math.max(e.y - 80, -20); }
+    else killEnemy(e,false);
+  }
+  target = (target && target.alive) ? target : null;
+  shake = 12; flashA = 0.35; SFX.emp();
+  updatePips();
+}
+
+addEventListener('keydown', e => {
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  const k = e.key;
+  if(k==='Escape' && !$('coffee').hidden){ e.preventDefault(); show($('coffee'), false); return; }
+  if(k==='Escape'){ e.preventDefault(); if(state==='play') pauseGame(); else if(state==='pause') resumeGame(); return; }
+  if(k==='Enter' || k===' '){
+    if(e.target && e.target.tagName==='BUTTON' && k===' ') return;
+    e.preventDefault();
+    if(state==='menu'){ startGame(); return; }
+    if(state==='over'){ if(overT>0.8) startGame(); return; }
+    if(state==='pause'){ resumeGame(); return; }
+    if(k==='Enter' && state==='play') fireEmp();
+    if(k===' ' && state==='play') activateShield();
+    return;
+  }
+  if(k==='Backspace'){ e.preventDefault(); if(state==='play') target=null; return; }
+  if(k.length===1){ if(handleChar(k, e.code)) e.preventDefault(); }
+});
+kb.addEventListener('input', () => { const v = kb.value; kb.value = ''; for(const ch of v) handleChar(ch, null); });
+// Keyboard mode: "auto" = own on-screen keyboard on touch devices; "screen" = always; "system" = never.
+// With the on-screen keyboard active the hidden input is never focused, so the system keyboard stays down.
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+// Phones and tablets always get the on-screen keyboard (never the system one).
+// Computers keep the desktop layout: big HUD on top, physical keyboard, no on-screen keys.
+const kbMode = TOUCH ? 'screen' : 'system';
+const useVkb = () => TOUCH;
+function applyKbMode(){
+  const on = useVkb();
+  document.body.classList.toggle('vkbon', on);
+  if(on){ kb.setAttribute('inputmode','none'); kb.readOnly = true; kb.blur(); }
+  else { kb.removeAttribute('inputmode'); kb.readOnly = false; }
+  for(const b of document.querySelectorAll('[data-kbd]')) b.setAttribute('aria-pressed', String(b.dataset.kbd===kbMode));
+}
+function focusKb(){ if(!useVkb()) kb.focus({preventScroll:true}); }
+cv.addEventListener('pointerdown', e => {
+  if(state!=='play') return;
+  focusKb();
+  // a double tap (or double click) on the player's ship raises the shield
+  if(Math.hypot(e.clientX-ship.x, e.clientY-ship.y) < 70){
+    const now = performance.now();
+    if(now - lastShipTap < 400){ activateShield(); lastShipTap = 0; } else lastShipTap = now;
+  }
+});
+for(const b of document.querySelectorAll('.ibtn,.emp')) b.addEventListener('pointerdown', e => e.preventDefault());
+
+$('bStart').onclick = startGame;
+$('bAgain').onclick = startGame;
+$('bResume').onclick = resumeGame;
+$('bPause').onclick = () => state==='play' ? pauseGame() : (state==='pause' && resumeGame());
+$('bQuit').onclick = toMenu; $('bMenu').onclick = toMenu;
+$('bEmp').onclick = fireEmp;
+$('bMute').onclick = () => setSfx(!sfxOn);
+$('bMusic').onclick = () => { initAudio(); setMusic(!musicOn); };
+for(const b of document.querySelectorAll('[data-toggle]')) b.addEventListener('click', () => {
+  if(b.dataset.toggle==='music'){ initAudio(); setMusic(!musicOn); } else setSfx(!sfxOn);
+});
+syncSoundUI();
+for(const b of document.querySelectorAll('[data-track]')) b.addEventListener('click', () => setTrack(b.dataset.track));
+syncTrackUI();
+for(const b of document.querySelectorAll('[data-boom]')) b.addEventListener('click', () => setBoomStyle(b.dataset.boom, true));
+setBoomStyle(boomStyle, false);
+
+// ---------- project links (fill in the addresses when ready) ----------
+const LINKS = { coffee: 'https://t.tb.ru/pm_short/1W9RIQO6OWc', telegram: '' };   // coffee: SBP payment link (Т-Банк)
+for(const [id,url,label] of [['lnkCoffee',LINKS.coffee,'☕ На кофе'],['lnkCoffee2',LINKS.coffee,'☕ Угостить кофе'],['lnkTg',LINKS.telegram,'✈ Telegram']]){
+  const a=$(id); if(!a) continue;
+  if(url){ a.href=url; a.textContent=label; }
+  else { a.removeAttribute('href'); a.textContent=label+' · скоро'; a.setAttribute('aria-disabled','true'); a.classList.add('soon'); }
+}
+// On a computer, "coffee" shows a QR code to scan with the phone (SBP opens right in the bank app);
+// on phones and tablets the link simply opens the payment page.
+function showCoffee(){
+  const box=$('coffeeQr'); box.textContent='';
+  try{
+    const q = qrcode(0, 'M'); q.addData(LINKS.coffee); q.make();
+    box.innerHTML = q.createSvgTag({cellSize:5, margin:2, scalable:true});
+  }catch(e){ box.textContent = 'QR-код не загрузился — откройте страницу оплаты кнопкой ниже.'; }
+  $('coffeeOpen').href = LINKS.coffee;
+  show($('coffee'), true);
+}
+for(const id of ['lnkCoffee','lnkCoffee2']){ const a=$(id); if(a && LINKS.coffee) a.addEventListener('click', e => { if(!TOUCH){ e.preventDefault(); showCoffee(); } }); }
+$('coffeeClose').onclick = () => show($('coffee'), false);
+
+// ---------- on-screen ЙЦУКЕН keyboard ----------
+const vkb = $('vkb');
+(function buildVkb(){
+  const inner = document.createElement('div'); inner.className='vkin'; vkb.appendChild(inner);
+  // row 1: 12 keys fill 24 columns; row 2: 11 keys start half a key in; row 3: 9 keys centred (start 1.5 keys in)
+  const rows = ['йцукенгшщзхъ','фывапролджэ','ячсмитьбю'];
+  rows.forEach((r,ri)=>{
+    const row = document.createElement('div'); row.className='vrow';
+    [...r].forEach((ch,i)=>{ const k=document.createElement('div'); k.className='vk'+(i===0 ? (ri===1 ? ' first' : ri===2 ? ' first3' : '') : ''); k.dataset.k=ch; k.textContent=ch; row.appendChild(k); });
+    inner.appendChild(row);
+  });
+  // bottom row: pause · EMP as the wide "space bar" · sound on/off — all the same height
+  const row = document.createElement('div'); row.className='vrow vbottom';
+  row.innerHTML = '<div class="vk ctl" data-act="pause">❚❚ пауза</div><div class="vk vemp" data-act="emp" id="vkEmp">ЭМИ ●○○</div><div class="vk ctl" data-act="sound" id="vkSnd">🔊 звук</div>';
+  inner.appendChild(row);
+})();
+function syncVkbSound(){ const k=$('vkSnd'); if(!k) return; const on = musicOn || sfxOn; k.textContent = on ? '🔊 звук' : '🔇 тихо'; k.classList.toggle('muted', !on); }
+syncVkbSound();
+function vibrate(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){} }
+// No dead zones: a touch anywhere on the keyboard goes to a key.
+// Vertically, the gap under a row belongs to the row above it (the last row also takes the bottom padding,
+// the first row the top padding). Horizontally, the gap between two keys is split in half; the outer margins
+// go to the nearest edge key.
+function keyAt(x, y){
+  const rows = [...vkb.querySelectorAll('.vrow')]; if(!rows.length) return null;
+  let row = rows[0];
+  for(const r of rows){ if(y >= r.getBoundingClientRect().top) row = r; }   // the last row whose top is above the touch
+  let best = null, bestD = Infinity;
+  for(const k of row.children){
+    const b = k.getBoundingClientRect();
+    const d = x < b.left ? b.left - x : (x > b.right ? x - b.right : 0);       // 0 inside the key, else distance to its edge
+    if(d < bestD){ bestD = d; best = k; }
+  }
+  return best;
+}
+vkb.addEventListener('pointerdown', e => {
+  const k = keyAt(e.clientX, e.clientY); if(!k) return;
+  e.preventDefault();
+  k.classList.add('down'); setTimeout(()=>k.classList.remove('down'), 90); vibrate(8);
+  if(k.dataset.k) handleChar(k.dataset.k, null);
+  else if(k.dataset.act==='sound'){ initAudio(); const on = !(musicOn || sfxOn); setMusic(on); setSfx(on); }
+  else if(k.dataset.act==='emp') fireEmp();
+  else if(k.dataset.act==='pause'){ if(state==='play') pauseGame(); else if(state==='pause') resumeGame(); }
+});
+vkb.addEventListener('contextmenu', e => e.preventDefault());
+function showVkb(on){ on = on && useVkb(); if(vkb.hidden === !on) return; vkb.hidden = !on; resize(); }
+applyKbMode();
+
+// ---------- shot sound selector ----------
+function setShotStyle(s, preview){
+  if(!SHOT_STYLES[s]) s = 'blaster';
+  shotStyle = s; try{ localStorage.setItem('bukvoboy.shot', s); }catch(e){}
+  for(const b of document.querySelectorAll('[data-shot]')) b.setAttribute('aria-pressed', String(b.dataset.shot===s));
+  if(!preview) return;
+  initAudio(); if(!AC) return;
+  const play = () => SFX.laser(W/2);
+  // the buffers may still be rendering on the very first tap: wait a moment for them
+  setTimeout(play, 60); setTimeout(play, 260); setTimeout(play, 400);
+}
+for(const b of document.querySelectorAll('[data-shot]')) b.addEventListener('click', () => setShotStyle(b.dataset.shot, true));
+setShotStyle(shotStyle, false);
+let vkHint = null;
+function updateVkbHint(){   // outline the key for the locked target's next letter
+  const ch = (target && target.alive && !target.doomed && target.typed<target.word.length) ? norm(target.word[target.typed]) : null;
+  if(ch === vkHint) return; vkHint = ch;
+  for(const k of vkb.querySelectorAll('.vk[data-k]')) k.classList.toggle('next', ch!==null && norm(k.dataset.k)===ch);
+}
+function updateVkbEmp(){ const k=$('vkEmp'); if(!k) return; k.textContent = 'ЭМИ ' + '●'.repeat(emp) + '○'.repeat(3-emp); k.classList.toggle('off', emp<=0); }
+
+function show(el,on){ el.hidden = !on; }
+function startGame(){
+  initAudio(); setAmbient(1);
+  resetGame(); state='play';
+  show(ui.menu,false); show(ui.over,false); show(ui.pause,false); show(ui.hud,true); show(ui.bottom,true);
+  showVkb(true); updatePips();
+  focusKb();
+}
+function pauseGame(){ state='pause'; showVkb(false); show(ui.pause,true); setAmbient(0.3); }   // keyboard steps aside so the settings are visible
+function resumeGame(){ state='play'; show(ui.pause,false); showVkb(true); setAmbient(1); focusKb(); }
+function toMenu(){ showVkb(false); state='menu'; enemies=[]; bullets=[]; wrecks=[]; target=null; if(ducked) duckSfx(false); musicSweep(false); setAmbient(0.5); show(ui.pause,false); show(ui.over,false); show(ui.hud,false); show(ui.bottom,false); show(ui.menu,true); showBest(); $('bStart').focus(); }
+document.addEventListener('visibilitychange', () => { if(document.hidden && state==='play') pauseGame(); });
+
+function gameOver(e){
+  state='dying'; overT=0; killerWord=e.word; target=null;
+  burst(ship.x,ship.y,3.4,'cyan'); burst(e.x,e.y,1.2,KIND_GLOW[e.kind]||'red');
+  shake=24; flashA=0.7; SFX.death(); setAmbient(0.25); kb.blur();
+}
+// an enemy reached the ship: lose a life, destroy the attacker, brief invulnerability; last life ends the game
+function shipHit(e){
+  if(shieldT>0){   // the shield takes it: the attacker blows up on the bubble, no life lost
+    if(target===e) target=null;
+    killEnemy(e,true); shieldFlash=1; SFX.shieldHit(); return;
+  }
+  if(invuln>0){ killEnemy(e,false); return; }
+  lives--;
+  if(lives<=0){ lives=0; updateLives(); gameOver(e); return; }
+  if(target===e) target=null;
+  killEnemy(e,false);
+  invuln = 2.2; combo = 0;
+  burst(ship.x, ship.y, 0.9, 'cyan');
+  rings.push({x:ship.x,y:ship.y,r:12,max:90,life:1,col:'255,90,79',w:2.5});
+  floaters.push({x:ship.x, y:ship.y-48, t:'−1 ЖИЗНЬ', life:1.4, col:'#ff5a4f'});
+  shake = Math.max(shake,14); flashA = Math.max(flashA,0.25); missF = 1;
+  SFX.hull(); updateLives();
+}
+function updateLives(){
+  const el=$('hLives'); el.innerHTML='';
+  for(let i=0;i<3;i++){ const s=document.createElement('span'); s.textContent='▲'; s.className = i<lives ? 'on' : 'off'; el.appendChild(s); }
+}
+// ---------- last 6 games: stored in this browser, drawn as a bar chart on the game-over card ----------
+const HIST_KEY = 'bukvoboy.history', HIST_N = 6;
+const HIST_METRICS = {
+  speed: {name:'Скорость', unit:' зн/мин', fmt:v=>String(v)},
+  acc:   {name:'Точность', unit:'%',       fmt:v=>String(v)},
+  score: {name:'Очки',     unit:'',        fmt:v=>v.toLocaleString('ru-RU')}
+};
+let histMetric = 'speed';
+function loadHistory(){ try{ const a=JSON.parse(localStorage.getItem(HIST_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function pushHistory(g){
+  const a = loadHistory(); a.push(g); while(a.length>HIST_N) a.shift();
+  try{ localStorage.setItem(HIST_KEY, JSON.stringify(a)); }catch(e){}
+  lastHistory = a;
+}
+let lastHistory = [];
+function renderHistory(){
+  const svg=$('histChart'), note=$('histNote'), m=HIST_METRICS[histMetric];
+  for(const b of document.querySelectorAll('[data-hm]')) b.setAttribute('aria-pressed', String(b.dataset.hm===histMetric));
+  const games = lastHistory.length ? lastHistory : loadHistory();
+  const vals = games.map(g => +g[histMetric] || 0);
+  // Line chart. The y-scale fits THIS player's range (not from zero) with round tick values,
+  // so the change from game to game is clearly visible.
+  const Wv=320, Hv=132, left=34, right=12, top=20, bottom=22, plotW=Wv-left-right, plotH=Hv-top-bottom, base=Hv-bottom;
+  const NS='http://www.w3.org/2000/svg', el=(tag,attrs,txt)=>{ const n=document.createElementNS(NS,tag); for(const k in attrs) n.setAttribute(k,attrs[k]); if(txt!=null) n.textContent=txt; return n; };
+  svg.textContent='';
+  if(!vals.length){ note.textContent=''; return; }
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if(histMetric==='acc') hi = Math.min(100, hi);
+  const pad = Math.max((hi-lo)*0.15, histMetric==='acc' ? 2 : (histMetric==='score' ? 50 : 3));
+  lo -= pad; hi += pad;
+  if(histMetric==='acc') hi = Math.min(100, hi);
+  lo = Math.max(0, lo);
+  // "nice" step for ~3 gridlines: 1, 2, 5 × 10^n
+  const raw = (hi-lo)/3, mag = Math.pow(10, Math.floor(Math.log10(raw||1))), nrm = raw/mag;
+  const step = (nrm<=1 ? 1 : nrm<=2 ? 2 : nrm<=5 ? 5 : 10) * mag;
+  lo = Math.floor(lo/step)*step; hi = Math.ceil(hi/step)*step; if(hi===lo) hi = lo + step;
+  const Y = v => base - (v-lo)/(hi-lo)*plotH;
+  const X = i => left + (HIST_N===1 ? plotW/2 : i*plotW/(HIST_N-1));
+  for(let v=lo; v<=hi+1e-9; v+=step){
+    const y=Y(v);
+    svg.appendChild(el('line',{x1:left,x2:Wv-right,y1:y,y2:y,class: v===lo ? 'base' : 'grid'}));
+    svg.appendChild(el('text',{x:left-6,y:y+3.5,'text-anchor':'end'}, histMetric==='score' && v>=1000 ? (v/1000).toFixed(v%1000?1:0)+'k' : String(Math.round(v))));
+  }
+  const offset = HIST_N - games.length;               // newest game is always the right-most point
+  const pts = games.map((g,i)=>({x:X(offset+i), y:Y(vals[i]), v:vals[i], g, i}));
+  // soft area under the line, then the line itself
+  if(pts.length>1){
+    const line = pts.map((p,k)=>(k?'L':'M')+p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+    svg.appendChild(el('path',{d: line+' L'+pts[pts.length-1].x.toFixed(1)+','+base+' L'+pts[0].x.toFixed(1)+','+base+' Z', class:'area'}));
+    svg.appendChild(el('path',{d: line, class:'line'}));
+  }
+  const iMax = vals.indexOf(Math.max(...vals));
+  pts.forEach(p=>{
+    const now = p.i===games.length-1;
+    const dot = el('circle',{cx:p.x, cy:p.y, r: now ? 5.5 : 4, class:'dot'+(now?' now':'')});
+    dot.appendChild(el('title',{}, (now?'Эта игра':'Игра '+(p.i+1))+': '+m.fmt(p.v)+m.unit+' · волна '+(p.g.wave||'—')));
+    svg.appendChild(dot);
+    // a bigger invisible hit target for hover/tap
+    const hit = el('circle',{cx:p.x, cy:p.y, r:12, class:'hit'}); hit.appendChild(el('title',{}, dot.firstChild.textContent)); svg.appendChild(hit);
+    if(now || p.i===iMax) svg.appendChild(el('text',{x:Math.min(p.x, Wv-right-2), y:p.y-9,'text-anchor': now ? 'end' : 'middle', class: now ? 'valnow' : 'val'}, m.fmt(p.v)));
+    svg.appendChild(el('text',{x:p.x, y:Hv-6, 'text-anchor': now ? 'end' : 'middle'}, now ? 'сейчас' : '−'+(games.length-1-p.i)));
+  });
+  svg.setAttribute('aria-label', m.name+' за последние игры: '+vals.map(m.fmt).join(', '));
+  // one-line takeaway against the previous games
+  const prev = vals.slice(0,-1);
+  if(!prev.length){ note.textContent = 'Это первая игра в истории — дальше здесь появится сравнение.'; return; }
+  const avg = prev.reduce((a,b)=>a+b,0)/prev.length, cur = vals[vals.length-1], diff = Math.round(cur-avg);
+  const word = histMetric==='score' ? 'очков' : (histMetric==='acc' ? 'п.п.' : 'зн/мин');
+  note.textContent = diff>0 ? `${m.name}: на ${diff.toLocaleString('ru-RU')} ${word} выше среднего за прошлые игры.`
+                   : diff<0 ? `${m.name}: на ${(-diff).toLocaleString('ru-RU')} ${word} ниже среднего за прошлые игры.`
+                   : `${m.name}: ровно как в среднем за прошлые игры.`;
+}
+for(const b of document.querySelectorAll('[data-hm]')) b.addEventListener('click', () => { histMetric = b.dataset.hm; renderHistory(); });
+function showOver(){
+  state='over'; overT=0;
+  const total=hits+misses, acc = total? Math.round(hits/total*100) : 0;
+  const speed = playTime>3 ? Math.round(hits/(playTime/60)) : 0;
+  $('killer').innerHTML = 'Вас настигло слово <b></b>';
+  $('killer').querySelector('b').textContent = '«'+killerWord+'»';
+  $('oScore').textContent = score.toLocaleString('ru-RU');
+  $('oWave').textContent = wave; $('oSpeed').textContent = speed; $('oAcc').textContent = acc+'%';
+  $('oCombo').textContent = maxCombo; $('oKills').textContent = kills;
+  const ob=$('oBest');
+  if(score>best){ best=score; saveBest(best); ob.innerHTML='<span class="new">Новый рекорд</span>'; }
+  else ob.textContent = 'Рекорд: '+best.toLocaleString('ru-RU');
+  pushHistory({score, speed, acc, wave});
+  renderHistory();
+  show(ui.hud,false); show(ui.bottom,false); show(ui.over,true); showVkb(false);
+  $('bAgain').focus({preventScroll:true});
+}
+
+// ================= explosions & fx =================
+function burst(x,y,size,tint,small){
+  const s = Math.sqrt(size);
+  parts.push({type:'flash',x,y,vx:0,vy:0,life:1,dec:small?7:5,size:(small?50:110)*s,spr:GLOW.white});
+  parts.push({type:'flash',x,y,vx:0,vy:0,life:1,dec:small?5:2.6,size:(small?60:150)*s,spr:GLOW[tint]||GLOW.fire});
+  if(!small){
+    for(let i=0;i<Math.round(9*size*PF);i++){ const a=Math.random()*6.283, v=rnd(15,85)*s;
+      parts.push({type:'fire',x:x+rnd(-4,4)*s,y:y+rnd(-4,4)*s,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,dec:rnd(1.1,1.9),size:rnd(14,30)*Math.pow(size,0.55),grow:1.6}); }
+    for(let i=0;i<Math.round(6*size*PF);i++){ const a=Math.random()*6.283, v=rnd(8,40)*s;
+      parts.push({type:'smoke',x:x+rnd(-6,6),y:y+rnd(-6,6),vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,dec:rnd(0.35,0.6),size:rnd(18,34)*Math.pow(size,0.6),grow:2.4,rot:Math.random()*6}); }
+    for(let i=0;i<Math.round(4*size*PF);i++){ const a=Math.random()*6.283, v=rnd(60,200)*s;
+      parts.push({type:'debris',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,dec:rnd(0.5,0.9),size:rnd(1.5,3.5)*s,rot:Math.random()*6,vr:rnd(-12,12)}); }
+    rings.push({x,y,r:4,max:70*size,life:1,col:'200,220,255',w:1.2});
+  }
+  for(let i=0;i<Math.round(((small?8:16)*size+4)*PF);i++){ const a=Math.random()*6.283, v=rnd(120,480)*s;
+    parts.push({type:'spark',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,dec:rnd(1.4,3),spr:GLOW[tint]||GLOW.fire}); }
+}
+function impactFx(x,y){
+  parts.push({type:'flash',x,y,vx:0,vy:0,life:1,dec:10,size:34,spr:GLOW.cyan});
+  for(let i=0;i<5;i++){ const a=Math.random()*6.283, v=rnd(80,260); parts.push({type:'spark',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,dec:rnd(4,7),spr:GLOW.cyan}); }
+}
+function addFloat(x,y,t){ floaters.push({x,y,t,life:1}); }
+
+// ================= hud =================
+let last={};
+function setText(id,v){ if(last[id]!==v){ last[id]=v; $(id).textContent=v; } }
+function updatePips(){
+  const p=$('pips'); p.innerHTML='';
+  for(let i=0;i<3;i++){ const d=document.createElement('span'); d.className='pip'+(i<emp?' on':''); p.appendChild(d); }
+  $('bEmp').disabled = emp<=0;
+  updateVkbEmp();
+}
+function updateHud(){
+  setText('hScore', score.toLocaleString('ru-RU'));
+  setText('hCombo', '×'+mult()+(combo?'  '+combo:''));
+  setText('hWave', String(wave));
+  const total=hits+misses; setText('hAcc', (total?Math.round(hits/total*100):100)+'%');
+  const latin = latinT>0;
+  if(last.latin!==latin){ last.latin=latin; const c=$('hLayout'); c.textContent = latin?'EN → RU':'ЙЦУКЕН'; c.classList.toggle('latin',latin); }
+}
+
+// ================= update =================
+function update(dt){
+  latinT = Math.max(0, latinT-dt);
+  warp += (warpTarget - warp) * Math.min(1, dt*(warpTarget>warp ? 2.2 : 2.8));
+  if(state==='play'){
+    playTime += dt;
+    if(bannerT>0) bannerT -= dt;
+    if(introT>0) introT = Math.max(0, introT-dt);
+    if(toSpawn>0){
+      spawnT -= dt;
+      if(spawnT<=0){
+        if(spawnRegular()){ toSpawn--; spawnT = (TRAIN[wave] ? TRAIN[wave].gap : Math.max(0.55, 2.3 - dwave()*0.13)) * rnd(.7,1.3); }
+        else spawnT = 0.4;   // waiting for a free first letter
+      }
+    } else if(bossPending && !enemies.some(e=>e.alive) && !wrecks.length){
+      bossPending = false; spawnBoss();   // the field is clear: the boss arrives
+    } else if(!bossPending && !enemies.some(e=>e.alive) && !wrecks.length){
+      // let the last explosion ring out briefly, then silence the game and play only the transition
+      if(interT<=0){ interT = 3.5; jumped=false; chimed=false; if(wave%2===0 || wave%5===0){ emp=Math.min(3,emp+1); updatePips(); } }
+      interT -= dt;
+      if(!chimed && interT<2.9){ chimed=true; duckSfx(true); bannerText='Сектор зачищен'; bannerSub='Волна '+wave+' пройдена · прыжок в следующий сектор'; bannerT=1.6; }
+      if(!jumped && interT<1.4){ jumped=true; warpTarget=1; SFX.warpWhoosh(); musicSweep(true);
+        // crossing into a new sector: repaint the sky while the stars are streaking past
+        const ns = sectorOf(wave+1); if(ns!==sector) setTimeout(()=>setSector(ns), 450); }
+      if(interT<=0){ interT=0; nextWave(); }
+    }
+  }
+  const live = state==='play';
+  let minD = Infinity;
+  for(const e of enemies){
+    if(!e.alive) continue;
+    e.born += dt;
+    const dx=ship.x-e.x, dy=ship.y-e.y, d=Math.hypot(dx,dy)||1, ux=dx/d, uy=dy/d;
+    if(live){
+      if(e.kind==='shot'){
+        e.x += e.vx*e.speed*dt; e.y += e.vy*e.speed*dt;
+        if(e.x<-40||e.x>W+40||e.y>H+40||e.y<-80) e.alive=false;
+      } else if(e.pat==='patrol'){
+        // boss: sweeps left-right along the top and slowly sinks a little over time
+        const tx = W/2 + Math.sin(e.born*0.5)*W*0.34, ty = H*0.12 + Math.min(1, e.born/80)*H*0.14;
+        e.x += (tx-e.x)*Math.min(1,dt*1.5); e.y += (ty-e.y)*Math.min(1,dt*1.2) - e.kb*dt*0.3;
+        e.kb = Math.max(0, e.kb - e.kb*4*dt - 10*dt); e.hx=0; e.hy=1;
+      } else {
+        let sp = e.speed;
+        if(e.boss && e.y > H*0.35) sp *= 0.6;
+        if(e.kind==='gunner' && e.fireT<0.7) sp *= 0.2;
+        if(e.stun>0){ sp *= 0.2 + 0.8*(1 - e.stun/0.45)*0.3; e.stun -= dt; }
+        let wx = ux, wy = uy, turn = 3;
+        if(e.pat==='wander'){
+          if(!e.wp || Math.hypot(e.wp.x-e.x, e.wp.y-e.y) < 24) e.wp = {x:rnd(W*.08,W*.92), y:rnd(H*.06,H*.55)};
+          const qx=e.wp.x-e.x, qy=e.wp.y-e.y, q=Math.hypot(qx,qy)||1; wx=qx/q; wy=qy/q;
+          sp *= 1.15; turn = 2.2;
+          e.wT -= dt; if(e.wT<=0) e.pat='dive';
+        } else if(e.pat==='swoop'){
+          wx = Math.sin(e.born*0.9 + e.wob) * 1.5; wy = 0.75;
+          if(e.x < 30) wx = 1; else if(e.x > W-30) wx = -1;
+          const q=Math.hypot(wx,wy); wx/=q; wy/=q;
+          sp *= 1.25; turn = 4;
+          if(e.swoopDive && e.y > H*0.42) e.pat='dive';
+          if(e.y > H+50 || e.x < -60 || e.x > W+60) e.alive=false;
+        }
+        if(e.boss){ e.hx=ux; e.hy=uy; }
+        else { const k=Math.min(1,dt*turn); e.hx += (wx-e.hx)*k; e.hy += (wy-e.hy)*k; const m=Math.hypot(e.hx,e.hy)||1; e.hx/=m; e.hy/=m; }
+        e.x += e.hx*sp*dt + Math.sin(e.born*1.4+e.wob)*(e.boss||e.kind==='carrier'?8:12)*dt;
+        e.y += e.hy*sp*dt;
+        e.x -= e.hx*e.kb*dt; e.y -= e.hy*e.kb*dt;
+        e.kb = Math.max(0, e.kb - e.kb*4*dt - 10*dt);
+      }
+      if(e.kind==='carrier'){
+        e.minT -= dt;
+        if(e.minT<=0){ e.minT = Math.max(2.4, 4.4 - dwave()*0.1); spawnMinion(e); e.pop=1; }
+      }
+      if(e.kind==='gunner' || e.boss){
+        e.fireT -= dt;
+        if(e.fireT<0.7 && !e.charged && e.y>0){ e.charged=true; SFX.charge(e.x); }
+        if(e.fireT<=0 && e.y>0){ e.fireT = e.boss ? e.fireEvery : Math.max(2.8, 5 - dwave()*0.12); fireFan(e); }
+      }
+      if(e.alive && !e.doomed && d < e.r + (shieldT>0 ? 58 : 16)){ shipHit(e); }   // the shield bubble meets enemies further out
+      if(e.alive) minD = Math.min(minD, d - e.r);
+    }
+    e.pop = Math.max(0,e.pop-dt*3);
+    if(e.warp>0) e.warp = Math.max(0, e.warp-dt*2.5);
+    e.lockT = Math.min(1, e.lockT + dt*5);
+    e.ang = e.kind==='shot' ? Math.atan2(e.vy,e.vx) : Math.atan2(e.hy,e.hx);
+    e.hitF = Math.max(0,e.hitF-dt*6); e.missF = Math.max(0,e.missF-dt*4);
+  }
+  enemies = enemies.filter(e=>e.alive);
+  updateWrecks(dt);
+  // proximity alarm
+  const dz = live ? clamp(1 - (minD-40)/150, 0, 1) : 0;
+  danger += (dz - danger)*Math.min(1,dt*6);
+  if(live && dz>0.25){ alarmT -= dt; if(alarmT<=0){ SFX.alarm(); alarmT = 0.75; } } else alarmT = 0;
+  // ship aims at target
+  const tgt = target && target.alive ? target : null;
+  const want = tgt ? Math.atan2(tgt.y-ship.y, tgt.x-ship.x) : -Math.PI/2;
+  let da = want - ship.ang; while(da>Math.PI) da-=Math.PI*2; while(da<-Math.PI) da+=Math.PI*2;
+  ship.ang += da*Math.min(1,dt*18);
+  ship.recoil = Math.max(0, ship.recoil-dt*8);
+  ship.muzzle = Math.max(0, (ship.muzzle||0)-dt*14);
+  // lasers
+  for(const b of bullets){
+    if(b.t && b.t.alive){ b.tx=b.t.x; b.ty=b.t.y; }
+    const dx=b.tx-b.x, dy=b.ty-b.y, d=Math.hypot(dx,dy), s=2300*dt;
+    b.px=b.x; b.py=b.y;
+    if(d<=s){ b.done=true; impactFx(b.tx,b.ty); SFX.impact(b.tx); bulletHit(b); }
+    else { b.x+=dx/d*s; b.y+=dy/d*s; }
+  }
+  bullets = bullets.filter(b=>!b.done);
+  for(const p of parts){
+    p.x+=p.vx*dt; p.y+=p.vy*dt;
+    const drag = p.type==='spark' ? 2.2 : (p.type==='smoke' ? 0.8 : 1.6);
+    p.vx*=1-drag*dt; p.vy*=1-drag*dt; p.life-=p.dec*dt;
+    if(p.rot!==undefined) p.rot += (p.vr||0.3)*dt;
+  }
+  parts = parts.filter(p=>p.life>0);
+  for(const f of floaters){ f.y-=36*dt; f.life-=dt*1.1; }
+  floaters = floaters.filter(f=>f.life>0);
+  for(const r of rings){ r.r += (r.max-r.r)*Math.min(1,dt*(r.emp?3:5)) + 50*dt; r.life -= dt*(r.emp?1.1:2.2); }
+  rings = rings.filter(r=>r.life>0);
+  shake = Math.max(0, shake - dt*32);
+  flashA = Math.max(0, flashA - dt*2.2);
+  invuln = Math.max(0, invuln - dt);
+  if(state==='play'){ const was=shieldT; shieldT=Math.max(0, shieldT-dt); shieldCD=Math.max(0, shieldCD-dt); if(was>0 && shieldT===0) SFX.shieldOff(); }
+  shieldFlash = Math.max(0, shieldFlash - dt*4);
+  missF = Math.max(0, missF - dt*4);
+  if(state==='dying'){ overT+=dt; if(overT>1.6) showOver(); }
+  if(state==='over') overT+=dt;
+}
+
+// ================= draw =================
+let fs=17;
+function drawSky(dt,t){
+  if(bgReady) ctx.drawImage(bgc,0,0,W,H); else { ctx.fillStyle='#03050d'; ctx.fillRect(0,0,W,H); }
+  const moving = state==='play'||state==='menu'||state==='dying';
+  const wv = warp > 0.02 ? warp : 0;
+  if(wv){ // hyperspace: stars stretch into streaks
+    ctx.fillStyle=`rgba(70,120,255,${(wv*0.12).toFixed(3)})`; ctx.fillRect(0,0,W,H);
+    ctx.lineCap='round';
+  }
+  for(const s of stars){
+    if(moving){ s.y += (s.z*s.z*22 + wv*s.z*1700)*dt; if(s.y>H+200*wv){ s.y=-2-Math.random()*200*wv; s.x=Math.random()*W; } }
+    const a = 0.3 + s.z*0.55 + Math.sin(t*1.3+s.tw)*0.08;
+    if(wv){
+      ctx.strokeStyle = `rgba(${200+55*wv|0},${225+30*wv|0},255,${Math.min(1,a*(0.6+wv)).toFixed(3)})`;
+      ctx.lineWidth = s.z>0.85 ? 1.6 : 1;
+      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x, s.y - wv*s.z*190); ctx.stroke();
+    } else {
+      ctx.fillStyle = `rgba(232,238,255,${a.toFixed(3)})`;
+      const sz = s.z>0.85 ? 1.5 : 1; ctx.fillRect(s.x, s.y, sz, sz);
+    }
+  }
+  // close-range dust streaks give a sense of forward motion
+  if(moving){
+    ctx.strokeStyle=`rgba(180,200,230,${(0.16+wv*0.3).toFixed(3)})`; ctx.lineWidth=1;
+    ctx.beginPath();
+    for(const p of dust){ p.y += (260 + wv*2600)*p.s*dt; if(p.y>H+20){ p.y=-20; p.x=Math.random()*W; } ctx.moveTo(p.x,p.y); ctx.lineTo(p.x,p.y-(10+wv*260)*p.s); }
+    ctx.stroke();
+  }
+  cometT -= dt;
+  if(cometT<=0){ cometT = rnd(7,15); const fl = Math.random()<.5;
+    comets.push({x: fl? rnd(-50,W*0.4) : rnd(W*0.6,W+50), y: rnd(-30,H*0.3), vx:(fl?1:-1)*rnd(600,900), vy:rnd(220,380), life:1}); }
+  for(const c of comets){
+    c.x+=c.vx*dt; c.y+=c.vy*dt; c.life-=dt*1.2;
+    const Lk = 0.09, gr = ctx.createLinearGradient(c.x,c.y,c.x-c.vx*Lk,c.y-c.vy*Lk);
+    gr.addColorStop(0,`rgba(255,250,240,${(Math.max(0,c.life)*0.8).toFixed(3)})`); gr.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.strokeStyle=gr; ctx.lineWidth=1.2; ctx.beginPath(); ctx.moveTo(c.x,c.y); ctx.lineTo(c.x-c.vx*Lk,c.y-c.vy*Lk); ctx.stroke();
+  }
+  comets = comets.filter(c=>c.life>0);
+}
+// shield bubble while active; a recharge arc while cooling down; a soft dashed "ready" ring when it can be used
+function drawShield(t){
+  if(state!=='play' && state!=='pause') return;
+  const R = 50;
+  if(shieldT>0){
+    const fade = shieldT<1 ? (((t*10)|0)%2 ? 0.35 : 1) : 1;   // blinks during its last second
+    ctx.save(); ctx.globalAlpha = fade;
+    const g = ctx.createRadialGradient(ship.x, ship.y, R*0.2, ship.x, ship.y, R);
+    g.addColorStop(0,'rgba(127,227,255,0)'); g.addColorStop(0.75,'rgba(127,227,255,.08)'); g.addColorStop(1,'rgba(127,227,255,'+(0.3+shieldFlash*0.5).toFixed(3)+')');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ship.x, ship.y, R, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(190,240,255,'+(0.55+shieldFlash*0.45).toFixed(3)+')'; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.globalCompositeOperation='lighter'; ctx.lineWidth = 2;
+    for(let i=0;i<3;i++){ const a = t*1.6 + i*2.094; ctx.strokeStyle='rgba(127,227,255,.5)'; ctx.beginPath(); ctx.arc(ship.x, ship.y, R-3, a, a+0.7); ctx.stroke(); }
+    ctx.restore();
+    // remaining time as a thin arc just outside the bubble
+    ctx.strokeStyle='rgba(127,227,255,.6)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(ship.x, ship.y, R+5, -Math.PI/2, -Math.PI/2 + Math.PI*2*(shieldT/SHIELD_TIME)); ctx.stroke();
+  } else if(shieldCD>0){
+    const k = 1 - shieldCD/(SHIELD_TIME+SHIELD_CD);
+    ctx.strokeStyle='rgba(127,227,255,.12)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(ship.x, ship.y, 34, 0, 7); ctx.stroke();
+    ctx.strokeStyle='rgba(127,227,255,.4)'; ctx.beginPath(); ctx.arc(ship.x, ship.y, 34, -Math.PI/2, -Math.PI/2 + Math.PI*2*k); ctx.stroke();
+  } else {
+    ctx.save(); ctx.setLineDash([3,5]); ctx.lineDashOffset = -t*12;
+    ctx.strokeStyle='rgba(127,227,255,'+(0.25+0.2*Math.sin(t*3)).toFixed(3)+')'; ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.arc(ship.x, ship.y, 34, 0, 7); ctx.stroke(); ctx.restore();
+  }
+}
+function drawShip(t){
+  if(state==='dying'||state==='over'||state==='menu') return;
+  const a = ship.ang + Math.PI/2, ca=Math.cos(a), sa=Math.sin(a);
+  const R=18, back = ship.recoil*3;
+  const local = (lx,ly) => [ship.x + lx*ca - (ly+back)*sa, ship.y + lx*sa + (ly+back)*ca];
+  // engine plumes (additive)
+  ctx.globalCompositeOperation='lighter';
+  for(const sx of [-1,1]){
+    const fl = 1 + Math.sin(t*47 + sx)*0.12 + Math.random()*0.15;
+    for(let k=0;k<4;k++){
+      const [x,y] = local(sx*R*0.36, R*(1.05 + k*0.32*fl));
+      glow(k===0?GLOW.white:GLOW.cyan, x, y, (16 - k*3)*fl, 0.9 - k*0.2);
+    }
+  }
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+  if(invuln>0){ ctx.globalAlpha = ((t*12)|0)%2 ? 0.25 : 1; }   // blink while invulnerable
+  drawSprite(SPR.player, ship.x - back*sa, ship.y + back*ca, a);
+  ctx.globalAlpha = 1;
+  if(invuln>0){ ctx.beginPath(); ctx.arc(ship.x, ship.y, 30, 0, 7); ctx.strokeStyle=`rgba(127,227,255,${(0.25+0.25*Math.sin(t*10)).toFixed(3)})`; ctx.lineWidth=1.5; ctx.stroke(); }
+  drawShield(t);
+  ctx.globalCompositeOperation='lighter';
+  // navigation lights
+  const blink = (t%1.2) < 0.08;
+  const [lx,ly] = local(-R*1.12, R*0.85), [rx,ry] = local(R*1.12, R*0.85);
+  glow(GLOW.red, lx, ly, blink?18:7, blink?1:0.5);
+  ctx.globalAlpha=1;
+  const gC = makeGreen(); glow(gC, rx, ry, blink?18:7, blink?1:0.5);
+  if(ship.muzzle>0){ const [mx,my]=local(0,-R*1.5); glow(GLOW.cyan,mx,my,40*ship.muzzle,ship.muzzle); glow(GLOW.white,mx,my,16*ship.muzzle,ship.muzzle); }
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+}
+let GREEN=null; function makeGreen(){ return GREEN || (GREEN = makeGlow(60,255,140)); }
+function drawEnemy(e,t){
+  const isT = e===target;
+  const rot = e.ang - Math.PI/2, ca=Math.cos(rot), sa=Math.sin(rot);
+  const L = (lx,ly) => [e.x + lx*ca - ly*sa, e.y + lx*sa + ly*ca];
+  if(e.kind==='shot'){
+    ctx.globalCompositeOperation='lighter';
+    const pul = 1 + Math.sin(t*20 + e.wob)*0.12;
+    // trail
+    for(let k=1;k<5;k++) glow(GLOW.plasma, e.x - e.vx*k*7, e.y - e.vy*k*7, e.r*3.2*(1-k*0.18), 0.35*(1-k*0.2));
+    glow(GLOW.plasma, e.x, e.y, e.r*4.2*pul, 0.9);
+    if(isT) glow(GLOW.cyan, e.x, e.y, e.r*5, 0.35);
+    ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+    return;
+  }
+  const spr = SPR[e.kind] || SPR.basic;
+  const R = e.r;
+  // thruster glow at tail
+  ctx.globalCompositeOperation='lighter';
+  const tail = e.kind==='boss' ? null : L(0, -R*(e.kind==='carrier'?1.2:0.8));
+  if(tail){ const fl = 0.8 + Math.random()*0.3; glow(GLOW[KIND_GLOW[e.kind]], tail[0], tail[1], R*1.6*fl, 0.7); glow(GLOW.white, tail[0], tail[1], R*0.6*fl, 0.6); }
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+  const sc = e.kind==='carrier' ? 1 + e.pop*0.05 : 1;
+  const wp = e.warp||0;
+  if(wp>0){ // arriving from hyperspace: a streak down to the exit point and a flash
+    ctx.globalCompositeOperation='lighter';
+    const len = H*0.5*wp, gr = ctx.createLinearGradient(e.x,e.y-len,e.x,e.y);
+    gr.addColorStop(0,'rgba(127,227,255,0)'); gr.addColorStop(1,`rgba(225,246,255,${(wp*0.9).toFixed(3)})`);
+    ctx.strokeStyle=gr; ctx.lineWidth=R*0.5*wp+1; ctx.beginPath(); ctx.moveTo(e.x,e.y-len); ctx.lineTo(e.x,e.y); ctx.stroke();
+    glow(GLOW.white,e.x,e.y,R*7*wp,wp); glow(GLOW.cyan,e.x,e.y,R*10*wp,wp*0.6);
+    ctx.globalCompositeOperation='source-over';
+  }
+  ctx.globalAlpha = 1 - wp*0.85;
+  drawSprite(spr, e.x, e.y, e.kind==='boss' ? t*0.15 : rot, sc);
+  ctx.globalAlpha = 1;
+  // emissives
+  ctx.globalCompositeOperation='lighter';
+  if(DRONE_PAL[e.kind]){
+    const gl = GLOW[KIND_GLOW[e.kind]], k = e.kind==='basic' ? 1 : 1.08;
+    const [sx,sy] = L(0,R*0.6); glow(gl, sx, sy, R*1.4*k, 0.75 + Math.sin(t*6+e.wob)*0.2);
+    const [a1,b1] = L(R*1.0,-R*0.62), [a2,b2] = L(-R*1.0,-R*0.62); glow(gl,a1,b1,R*0.6*k,0.8); glow(gl,a2,b2,R*0.6*k,0.8);
+  } else if(e.kind==='carrier'){
+    for(let i=0;i<3;i++) for(const s of [-1,1]){ const [hx,hy]=L(s*R*0.6, -R*0.47+i*R*0.45); glow(GLOW.teal,hx,hy,R*0.7,0.35+0.25*Math.sin(t*3+i+s)+e.pop*0.5); }
+  } else if(e.kind==='gunner'){
+    const charge = e.fireT<0.7 ? 1-e.fireT/0.7 : 0;
+    for(let i=-1;i<=1;i++){ const a=i*0.3; const [bx_,by_] = L(Math.sin(-a)*R*1.25, Math.cos(a)*R*1.25); glow(GLOW.orange,bx_,by_,R*(0.5+charge*1.4),0.5+charge*0.5); }
+    if(charge>0){ const [cx,cy]=L(0,R*1.2); glow(GLOW.white,cx,cy,R*charge*1.4,charge); }
+  } else if(e.kind==='boss'){
+    glow(GLOW.violet, e.x, e.y, R*2.4, 0.55 + Math.sin(t*2.5)*0.15);
+    for(let i=0;i<e.maxHp;i++){
+      const a0 = -Math.PI/2 + i*(Math.PI*2/e.maxHp)+0.08, a1 = a0 + Math.PI*2/e.maxHp - 0.16;
+      ctx.globalAlpha=1; ctx.beginPath(); ctx.arc(e.x,e.y,R+10,a0,a1); ctx.strokeStyle = i<e.hp ? 'rgba(169,139,255,.85)' : 'rgba(169,139,255,.15)'; ctx.lineWidth=2; ctx.stroke();
+    }
+  }
+  if(e.hitF>0) glow(GLOW.white, e.x, e.y, R*2.6, e.hitF*0.55);
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+  if(isT) drawLock(e);
+}
+function drawLock(e){
+  const k = e.lockT, s = (e.r+9) * (1 + (1-k)*0.9), c = 6;
+  ctx.strokeStyle = `rgba(127,227,255,${(0.4+k*0.5).toFixed(3)})`; ctx.lineWidth=1.3;
+  ctx.beginPath();
+  for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+    const x=e.x+sx*s, y=e.y+sy*s; ctx.moveTo(x, y-sy*c); ctx.lineTo(x,y); ctx.lineTo(x-sx*c, y);
+  }
+  ctx.stroke();
+}
+// the boss's whole taunt under it: finished words dim cyan, the current word typed/untyped, upcoming words dim; wraps to fit
+function drawBossLine(e){
+  const size = W<500 ? fs : fs+2, gap = size*0.6, maxW = W - 40, isT = e===target;
+  ctx.font = `600 ${size}px "JetBrains Mono", ui-monospace, Consolas, monospace`;
+  const ww = e.sentence.map(w=>ctx.measureText(w).width);
+  const lines=[[]]; let lw=0;
+  e.sentence.forEach((w,i)=>{ let cur = lines[lines.length-1];
+    if(cur.length && lw + gap + ww[i] > maxW){ cur = []; lines.push(cur); lw = 0; }
+    lw += (cur.length ? gap : 0) + ww[i]; cur.push(i); });
+  const lineW = ln => ln.reduce((s,i,k)=>s+ww[i]+(k?gap:0),0);
+  const boxW = Math.max(...lines.map(lineW)) + 20, lh = size+8, boxH = lines.length*lh + 10;
+  const cx = clamp(e.x, boxW/2+8, W-boxW/2-8), y0 = e.y + e.r + 22;
+  ctx.fillStyle = isT ? 'rgba(4,20,30,.9)' : 'rgba(4,7,16,.78)'; ctx.fillRect(cx-boxW/2, y0, boxW, boxH);
+  ctx.lineWidth=1; ctx.strokeStyle = e.missF>0 ? 'rgba(255,90,79,.9)' : (isT ? 'rgba(127,227,255,.85)' : 'rgba(169,139,255,.55)');
+  ctx.strokeRect(cx-boxW/2+0.5, y0+0.5, boxW-1, boxH-1);
+  ctx.fillStyle='#a98bff'; ctx.fillRect(cx-boxW/2, y0, 2, boxH);
+  ctx.textBaseline='middle'; ctx.textAlign='left';
+  const wi = e.wi||0;
+  lines.forEach((ln,li)=>{
+    let x = cx - lineW(ln)/2; const y = y0 + 5 + li*lh + lh/2;
+    for(const i of ln){
+      const w = e.sentence[i];
+      if(i<wi){ ctx.fillStyle='rgba(127,227,255,.35)'; ctx.fillText(w,x,y); }
+      else if(i>wi){ ctx.fillStyle='rgba(223,230,240,.5)'; ctx.fillText(w,x,y); }
+      else { const done=w.slice(0,e.typed); ctx.fillStyle='rgba(127,227,255,.6)'; ctx.fillText(done,x,y);
+        ctx.fillStyle = isT ? '#e9fbff' : '#ffffff'; ctx.fillText(w.slice(e.typed), x+ctx.measureText(done).width, y);
+        ctx.fillStyle='rgba(169,139,255,.9)'; ctx.fillRect(x, y+size*0.62, ww[i], 1.5); }
+      x += ww[i] + gap;
+    }
+  });
+}
+function drawLabel(e){
+  if(e.kind==='shot'){
+    // dark disc behind the letter so it reads against the plasma glow
+    ctx.beginPath(); ctx.arc(e.x, e.y, e.r*0.95, 0, 7);
+    ctx.fillStyle = 'rgba(18,6,2,.82)'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = e===target ? 'rgba(127,227,255,.95)' : 'rgba(255,190,120,.9)'; ctx.stroke();
+    ctx.font = `700 ${fs+7}px "JetBrains Mono", ui-monospace, Consolas, monospace`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle = e.missF>0 ? '#ff5a4f' : '#ffffff'; ctx.fillText(e.word.toUpperCase(), e.x, e.y+1.5);
+    return;
+  }
+  if(e.boss && e.sentence){ drawBossLine(e); return; }
+  const big = e.boss || e.kind==='carrier';
+  const single = e.word.length===1;   // one-letter targets (wave 1) use the same big capital as the letter-shots
+  const size = single ? fs+7 : (big ? fs+3 : fs);
+  ctx.font = `${single?700:600} ${size}px "JetBrains Mono", ui-monospace, Consolas, monospace`;
+  const shown = single ? e.word.toUpperCase() : e.word;
+  const done = shown.slice(0,e.typed), rest = shown.slice(e.typed);
+  const wDone = ctx.measureText(done).width, wAll = ctx.measureText(shown).width;
+  const padX = single ? 9 : 7, h = size+9;
+  let cx = clamp(e.x, wAll/2+padX+6, W-wAll/2-padX-6);
+  const cy = e.y + e.r + (big?24:16) + h/2;
+  const isT = e===target;
+  cx += e.missF>0 ? Math.sin(e.missF*40)*3*e.missF : 0;
+  const x0 = cx - wAll/2 - padX, y0 = cy - h/2;
+  ctx.fillStyle = isT ? 'rgba(4,20,30,.88)' : 'rgba(4,7,16,.7)';
+  ctx.fillRect(x0,y0,wAll+padX*2,h);
+  ctx.lineWidth=1;
+  ctx.strokeStyle = e.missF>0 ? `rgba(255,90,79,${(.4+e.missF*.6).toFixed(3)})` : (isT ? 'rgba(127,227,255,.85)' : 'rgba(140,180,220,.2)');
+  ctx.strokeRect(x0+0.5,y0+0.5,wAll+padX*2-1,h-1);
+  // kind marker tick on the left edge
+  const kc = {basic:'#ff5a4f',scout:'#ffd34d',blue:'#5aa8ff',green:'#4be08a',carrier:'#4fd1c5',gunner:'#ff8a3d',boss:'#a98bff'}[e.kind];
+  ctx.fillStyle = kc; ctx.fillRect(x0, y0, 2, h);
+  ctx.textBaseline='middle'; ctx.textAlign='left';
+  const tx = cx - wAll/2;
+  if(done){ ctx.fillStyle='rgba(127,227,255,.5)'; ctx.fillText(done, tx, cy+1); }
+  ctx.fillStyle = isT ? '#e9fbff' : '#dfe6f0';
+  ctx.fillText(rest, tx+wDone, cy+1);
+}
+function drawParticles(){
+  // smoke and debris (normal blend)
+  for(const p of parts){
+    if(p.type==='smoke'){
+      const k = 1-p.life, sz = p.size*(1+k*p.grow);
+      ctx.globalAlpha = Math.min(1, p.life*1.4) * 0.55;
+      ctx.drawImage(SMOKE, p.x-sz/2, p.y-sz/2, sz, sz);
+    } else if(p.type==='debris'){
+      ctx.globalAlpha = Math.min(1,p.life*2);
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle='#4a505c'; ctx.fillRect(-p.size,-p.size*0.5,p.size*2,p.size); ctx.restore();
+    }
+  }
+  ctx.globalAlpha=1;
+  ctx.globalCompositeOperation='lighter';
+  for(const p of parts){
+    if(p.type==='fire'){
+      const k = 1-p.life, sz = p.size*(1+k*p.grow);
+      const spr = p.life>0.7 ? GLOW.white : (p.life>0.35 ? GLOW.fire : GLOW.ember);
+      glow(spr, p.x, p.y, sz, Math.pow(p.life,1.3));
+    } else if(p.type==='flash'){
+      glow(p.spr, p.x, p.y, p.size*(1.2-p.life*0.2), p.life);
+    } else if(p.type==='spark'){
+      ctx.globalAlpha = Math.min(1,p.life*1.5);
+      ctx.strokeStyle='rgba(255,230,190,1)'; ctx.lineWidth=1.1;
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x-p.vx*0.035,p.y-p.vy*0.035); ctx.stroke();
+    } else if(p.type==='debris' && p.life>0.6){
+      glow(GLOW.fire, p.x, p.y, 10, (p.life-0.6)*2);
+    }
+  }
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+}
+// cinematic wave title: letterbox bars, scan-reveal of the wave number, typed status line
+function drawIntro(t){
+  if(introT<=0 || state!=='play') return;
+  const p = INTRO - introT, ease = v => 1-Math.pow(1-v,3);
+  const A = Math.min(clamp(p/0.35,0,1), clamp(introT/0.6,0,1));
+  const big = Math.min(W*0.13, 96), cy = H*0.4, accent = introBoss ? '#ff5a4f' : '#7fe3ff';
+  // the bars close in from the top and bottom until only a narrow band around the title block stays open
+  const bandTop = cy - big*1.3, bandBot = cy + big*1.2, e = ease(A);
+  const topH = bandTop*e, botY = H - (H-bandBot)*e;
+  ctx.fillStyle='rgba(0,0,0,.93)'; ctx.fillRect(0,0,W,topH); ctx.fillRect(0,botY,W,H-botY);
+  ctx.fillStyle = introBoss ? 'rgba(255,90,79,.6)' : 'rgba(127,227,255,.45)';
+  ctx.fillRect(0,topH,W*e,1); ctx.fillRect(W*(1-e),botY-1,W*e,1);
+  ctx.globalAlpha = A; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.font = `500 ${W<500?10:12}px "JetBrains Mono", monospace`; ctx.fillStyle = accent;
+  ctx.fillText((introBoss ? 'ТРЕВОГА · ' : '') + 'ВЫХОД ИЗ ГИПЕРПРОСТРАНСТВА', W/2, cy - big*0.95);
+  const label = ('ВОЛНА ' + String(introWave).padStart(2,'0')).split('').join(String.fromCharCode(8202,8202));
+  ctx.font = `300 ${big}px "Exo 2", "Golos Text", sans-serif`;
+  const tw = ctx.measureText(label).width;
+  const rv = ease(clamp((p-0.15)/0.7,0,1)), rw = (tw+40)*rv;
+  ctx.save(); ctx.beginPath(); ctx.rect(W/2-rw/2, cy-big, rw, big*2); ctx.clip();
+  ctx.fillStyle='#eef4fb'; ctx.fillText(label, W/2, cy); ctx.restore();
+  if(rv<1){ ctx.fillStyle=accent; ctx.fillRect(W/2+rw/2, cy-big*0.6, 2, big*1.2); ctx.fillRect(W/2-rw/2-2, cy-big*0.6, 2, big*1.2); }
+  // flanking rules
+  const ext = Math.min(W*0.18, 140)*ease(A), gap = tw/2 + 24;
+  ctx.fillStyle = accent; ctx.globalAlpha = A*0.6;
+  ctx.fillRect(W/2+gap, cy, ext, 1); ctx.fillRect(W/2-gap-ext, cy, ext, 1);
+  ctx.globalAlpha = A;
+  const sub = introSub.toUpperCase(), n = Math.floor(clamp((p-0.7)/0.9,0,1)*sub.length);
+  ctx.font = `500 ${W<500?11:13}px "JetBrains Mono", monospace`;
+  ctx.fillStyle = introBoss ? '#ff8a80' : '#9aa8bd';
+  ctx.fillText(sub.slice(0,n) + (n<sub.length && ((t*8)|0)%2 ? '▌' : ''), W/2, cy + big*0.85);
+  ctx.globalAlpha = 1;
+}
+function draw(dt,t){
+  fs = W<500 ? 14 : 17;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  drawSky(dt,t);
+  if(shake>0) ctx.translate(rnd(-shake,shake)*.45, rnd(-shake,shake)*.45);
+  if(target && target.alive && state==='play'){
+    ctx.strokeStyle='rgba(127,227,255,.1)'; ctx.lineWidth=1; ctx.setLineDash([2,6]);
+    ctx.beginPath(); ctx.moveTo(ship.x,ship.y); ctx.lineTo(target.x,target.y); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for(const r of rings){ ctx.beginPath(); ctx.arc(r.x,r.y,r.r,0,7); ctx.strokeStyle=`rgba(${r.col},${(Math.max(0,r.life)*(r.emp?.6:.35)).toFixed(3)})`; ctx.lineWidth=r.w; ctx.stroke(); }
+  const order = enemies.filter(e=>e!==target); if(target&&target.alive) order.push(target);
+  for(const e of order) drawEnemy(e,t);
+  drawWrecks(t);
+  // lasers
+  ctx.globalCompositeOperation='lighter'; ctx.lineCap='round';
+  for(const b of bullets){
+    const dx=b.x-b.px, dy=b.y-b.py, d=Math.hypot(dx,dy)||1, lx=b.x-dx/d*26, ly=b.y-dy/d*26;
+    ctx.globalAlpha=0.5; ctx.strokeStyle='rgb(90,190,255)'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(lx,ly); ctx.lineTo(b.x,b.y); ctx.stroke();
+    ctx.globalAlpha=1; ctx.strokeStyle='rgb(225,248,255)'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(lx,ly); ctx.lineTo(b.x,b.y); ctx.stroke();
+    glow(GLOW.cyan, b.x, b.y, 22, 0.8);
+  }
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
+  drawShip(t);
+  drawParticles();
+  for(const e of order) drawLabel(e);
+  // score popups
+  ctx.font=`500 ${fs-3}px "JetBrains Mono", monospace`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const f of floaters){ ctx.globalAlpha=Math.max(0,f.life); ctx.fillStyle=f.col||'#bfefff'; ctx.fillText(f.t,f.x,f.y); }
+  ctx.globalAlpha=1;
+  // brief red edge flash on a miss
+  if(missF>0){
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    const vg = ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.4,W/2,H/2,Math.max(W,H)*0.72);
+    vg.addColorStop(0,'rgba(255,50,40,0)'); vg.addColorStop(1,`rgba(255,50,40,${(missF*0.28).toFixed(3)})`);
+    ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  }
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  // danger vignette
+  if(danger>0.02){
+    const pulse = 0.6 + 0.4*Math.sin(t*9);
+    const vg = ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.35,W/2,H/2,Math.max(W,H)*0.75);
+    vg.addColorStop(0,'rgba(255,40,30,0)'); vg.addColorStop(1,`rgba(255,40,30,${(danger*0.32*pulse).toFixed(3)})`);
+    ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+  }
+  if(flashA>0){ ctx.fillStyle=`rgba(255,240,220,${flashA.toFixed(3)})`; ctx.fillRect(0,0,W,H); }
+  drawIntro(t);
+  // banner
+  if(state==='play' && bannerT>0){
+    const a = clamp(Math.min(1,bannerT*2) * Math.min(1,(2.6-bannerT)*4+0.2), 0, 1);
+    ctx.globalAlpha=a; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const by = H*0.38, big = W<500?22:34;
+    ctx.font=`500 ${big}px "Exo 2", "Golos Text", sans-serif`; ctx.fillStyle='#e6eef7';
+    const txt = bannerText.toUpperCase().split('').join(String.fromCharCode(8202));
+    ctx.fillText(txt, W/2, by);
+    const tw = Math.min(W*0.7, ctx.measureText(txt).width + 40);
+    ctx.fillStyle='rgba(127,227,255,.7)'; ctx.fillRect(W/2-tw/2, by+big*0.75, tw*a, 1);
+    if(bannerSub){ ctx.font=`400 ${W<500?13:15}px "Golos Text", sans-serif`; ctx.fillStyle='#8796ad'; ctx.fillText(bannerSub, W/2, by+big*0.75+22); }
+    ctx.globalAlpha=1;
+  }
+}
+
+// ================= menu ambience =================
+const demoWords=['метеор','комета','орбита','звезда','ракета','спутник','плазма','реактор'];
+let demoT=0;
+function menuAmbient(dt){
+  demoT-=dt;
+  if(demoT<=0 && enemies.length<4){ demoT=rnd(2,3.5); const e=spawnEnemy(pick(demoWords), rnd(W*0.1,W*0.9), -20, {speed:H/20, pat:'dive'}); e.hx=0; e.hy=1; }
+  for(const e of enemies){ e.y += e.speed*dt; e.born+=dt; e.ang=Math.PI/2; e.lockT=1; if(e.y>H+40) e.alive=false; }
+  enemies = enemies.filter(e=>e.alive);
+  for(const p of parts){ p.x+=p.vx*dt; p.y+=p.vy*dt; p.life-=p.dec*dt; } parts = parts.filter(p=>p.life>0);
+  for(const r of rings){ r.r += (r.max-r.r)*Math.min(1,dt*5); r.life -= dt*2; } rings = rings.filter(r=>r.life>0);
+}
+
+// ================= loop =================
+let prev=performance.now();
+function frame(now){
+  let dt = (now-prev)/1000; prev=now; dt = Math.min(dt, 0.05);
+  const t = now/1000;
+  if(state==='menu') menuAmbient(dt);
+  else if(state!=='pause') update(dt);
+  draw(state==='pause'?0:dt, t);
+  if(state==='play'){ updateHud(); if(!vkb.hidden) updateVkbHint(); }
+  requestAnimationFrame(frame);
+}
+resize();
+// preview a sector's sky from the menu: open the page with #sector1 … #sector5
+{ const m = /^#sector([1-5])$/.exec(location.hash); if(m) setSector(+m[1]-1); }
+addEventListener('hashchange', () => { const m = /^#sector([1-5])$/.exec(location.hash); if(m && state==='menu') setSector(+m[1]-1); });
+requestAnimationFrame(frame);
+$('bStart').focus({preventScroll:true});
+})();
+</script>
+
+<script>
+// inside Telegram: full height, no swipe-down-to-close while typing, dark header
+try{ const tg = window.Telegram && Telegram.WebApp; if(tg && tg.initData !== undefined){ tg.ready(); tg.expand(); if(tg.disableVerticalSwipes) tg.disableVerticalSwipes(); if(tg.setHeaderColor) tg.setHeaderColor("#03050d"); if(tg.setBackgroundColor) tg.setBackgroundColor("#03050d"); } }catch(e){}
+</script>
+</body>
+</html>
